@@ -3,7 +3,7 @@
 import { createBattle, beginTurn, playCard, attackOrder, resolveAttack, finishClash, other, RULES } from '../game/src/rules/battle.js';
 import { chooseAction } from '../game/src/rules/ai.js';
 import { NODES, foeOf, foeDeck, MONSTERS } from '../game/src/data.js';
-import { newProfile } from '../game/src/meta/progress.js';
+import { newProfile } from '../game/src/meta.js';
 
 // A deck like a player's at a level: the starters, two SRs once past level 4, and the three starter magic cards.
 function starterDeckSpecs(level: number, seed: number) {

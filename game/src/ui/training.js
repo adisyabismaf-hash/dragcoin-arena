@@ -1,11 +1,10 @@
 // Training and the collection: EXP, hidden abilities, merging, gear, and the 12-card deck.
 import { app, clock } from '../core.js';
 import { MONSTERS, ABILITIES, monsterExpToNext } from '../data.js';
-import { PRICES, HIDDEN_PRICE, GEAR, train, unlockHidden, merge, equip } from '../meta/economy.js';
-import { capacityAt, toggleDeck, DECK_MAX } from '../meta/progress.js';
+import { PRICES, HIDDEN_PRICE, GEAR, train, unlockHidden, merge, equip, capacityAt, toggleDeck, DECK_MAX } from '../meta.js';
 import { drawArena, drawFinish, W, H } from '../gfx/backdrop.js';
 import { drawCard } from '../gfx/cards.js';
-import { burst } from '../gfx/particles.js';
+import { burst } from '../gfx/fx.js';
 import { SERIF, GOLD, text, panel, bar } from '../gfx/paint.js';
 import { button, say, topBar, cardView, collectionGrid } from './widgets.js';
 

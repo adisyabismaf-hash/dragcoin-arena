@@ -5,8 +5,8 @@
 import { app } from '/src/core.js';
 import { byName, NODE, foeOf } from '/src/data.js';
 import { makeMonster, makeMagic, resolveAttack } from '/src/rules/battle.js';
-import { newProfile, applyBattleResult } from '/src/meta/progress.js';
-import { seedParticles } from '/src/gfx/particles.js';
+import { newProfile, applyBattleResult } from '/src/meta.js';
+import { seedParticles } from '/src/gfx/fx.js';
 import { SERIF, text, panel } from '/src/gfx/paint.js';
 import { setup, playEvents, S } from '/src/ui/battle.js';
 import { logo } from '/src/ui/widgets.js';

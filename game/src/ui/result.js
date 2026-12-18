@@ -1,12 +1,11 @@
 // VICTORY (rewards, stars, captured cards, opened roads) and DEFEAT (fainted monsters, PATH BLOCKED).
 import { app, clock } from '../core.js';
 import { MONSTERS, NODE } from '../data.js';
-import { usePotion } from '../meta/economy.js';
-import { expToNext } from '../meta/progress.js';
+import { usePotion, expToNext } from '../meta.js';
 import { drawArena, drawFinish, motes, godRays, W, H } from '../gfx/backdrop.js';
 import { drawCreature } from '../gfx/creature.js';
 import { drawCard, coinEmblem } from '../gfx/cards.js';
-import { confetti, coinShower, burst } from '../gfx/particles.js';
+import { confetti, coinShower, burst } from '../gfx/fx.js';
 import { SERIF, GOLD, TAU, text, panel, bar, glow, rgba, stroke, star } from '../gfx/paint.js';
 import { button, say, cardView } from './widgets.js';
 

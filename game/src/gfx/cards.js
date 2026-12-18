@@ -6,31 +6,20 @@ import { SANS, INK, rrect, circle, fill, stroke, grad, text, costGem, elementBad
 export const CARD_W = 120, CARD_H = 168;
 const RES = 2, faces = new Map(), MAGIC_FRAME = ['#c9fff0', '#25b39c', '#0b4048'];
 const faceKey = (c, live) => (c.kind === 'magic' ? `m:${c.id}:${live}` : `c:${c.sp.id}:${c.el}:${c.hp}:${c.maxHp}:${c.atk}:${c.def}:${c.spd}:${c.lv}:${live}`);
-
 function frame(g, [c0, c1, c2]) {
-  rrect(g, 1, 1, CARD_W - 2, CARD_H - 2, 11);
-  fill(g, grad(g, 0, 0, CARD_W, CARD_H, [c0, c1, shade(c1, -0.25), c2]));
-  stroke(g, INK);
-  rrect(g, 3.5, 3.5, CARD_W - 7, CARD_H - 7, 9);
-  stroke(g, 'rgba(255,255,255,0.45)', 1);
-  rrect(g, 6, 6, CARD_W - 12, CARD_H - 12, 8);
-  fill(g, '#130c1d');
+  rrect(g, 1, 1, CARD_W - 2, CARD_H - 2, 11); fill(g, grad(g, 0, 0, CARD_W, CARD_H, [c0, c1, shade(c1, -0.25), c2])); stroke(g, INK);
+  rrect(g, 3.5, 3.5, CARD_W - 7, CARD_H - 7, 9); stroke(g, 'rgba(255,255,255,0.45)', 1);
+  rrect(g, 6, 6, CARD_W - 12, CARD_H - 12, 8); fill(g, '#130c1d');
 }
-
+// Opens a clipped save(); the caller restores.
 function artWindow(g, h, stops) {
-  g.save();
-  rrect(g, 9, 9, CARD_W - 18, h, 6);
-  g.clip();
+  g.save(); rrect(g, 9, 9, CARD_W - 18, h, 6); g.clip();
   const bg = g.createRadialGradient(60, 9 + h * 0.42, 3, 60, 9 + h * 0.5, h * 0.95);
   stops.forEach((c, i) => bg.addColorStop(i / (stops.length - 1), c));
-  g.fillStyle = bg;
-  g.fillRect(9, 9, CARD_W - 18, h);
+  g.fillStyle = bg; g.fillRect(9, 9, CARD_W - 18, h);
 }
-
 function plate(g, name, edge, y) {
-  rrect(g, 10, y, CARD_W - 20, 16, 4);
-  fill(g, grad(g, 0, y, 0, y + 16, ['#2c2140', '#0e0916']));
-  stroke(g, rgba(edge, 0.9), 1);
+  rrect(g, 10, y, CARD_W - 20, 16, 4); fill(g, grad(g, 0, y, 0, y + 16, ['#2c2140', '#0e0916'])); stroke(g, rgba(edge, 0.9), 1);
   text(g, name, 60, y + 8.5, 11.5, '#fff', { maxW: CARD_W - 28 });
 }
 
@@ -39,23 +28,12 @@ function paintMonster(g, c, live) {
   frame(g, tier.frame);
   artWindow(g, ah, [shade(el.color, 0.25), el.deep, '#06030a']);
   g.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 6; i++) {
-    g.save();
-    g.translate(60, 19);
-    g.rotate(-0.9 + i * 0.36);
-    g.fillStyle = grad(g, 0, 0, 0, ah, [rgba(el.light, 0.18), rgba(el.light, 0)]);
-    g.fillRect(-4, 0, 8, ah * 1.2);
-    g.restore();
-  }
+  for (let i = 0; i < 6; i++) { g.save(); g.translate(60, 19); g.rotate(-0.9 + i * 0.36); g.fillStyle = grad(g, 0, 0, 0, ah, [rgba(el.light, 0.18), rgba(el.light, 0)]); g.fillRect(-4, 0, 8, ah * 1.2); g.restore(); }
   g.globalCompositeOperation = 'source-over';
-  g.save();
-  g.scale(1, 0.25);
-  glow(g, 60, (ah + 1) * 4, 50, '#000000', 0.5);
-  g.restore();
+  g.save(); g.scale(1, 0.25); glow(g, 60, (ah + 1) * 4, 50, '#000000', 0.5); g.restore();
   drawCreature(g, c.sp, 60 + (wide ? 6 : 0), ah + 2, wide ? 0.52 : 0.6, { t: 1.2, noShadow: true });
   g.restore();
-  rrect(g, 9, 9, CARD_W - 18, ah, 6);
-  stroke(g, rgba(tier.frame[0], 0.85), 1.5);
+  rrect(g, 9, 9, CARD_W - 18, ah, 6); stroke(g, rgba(tier.frame[0], 0.85), 1.5);
   plate(g, c.name, tier.frame[1], 101);
   statBadge(g, 'atk', c.atk, 24, 140, 15);
   statBadge(g, 'hp', c.hp, CARD_W - 24, 141, 15);
@@ -65,14 +43,12 @@ function paintMonster(g, c, live) {
   costGem(g, c.cost, 16, 16, 14, live);
   elementBadge(g, c.el, CARD_W - 16, 16, 11.5);
 }
-
 function paintMagic(g, c, live) {
   const ah = 78, cy = 9 + ah / 2, lines = [''];
   frame(g, MAGIC_FRAME);
   artWindow(g, ah, ['#7af7e0', '#1d6c7a', '#100820']);
   for (let r = 14; r < 60; r += 11) { circle(g, 60, cy, r); stroke(g, 'rgba(190,255,240,0.25)', 1); }
-  g.shadowColor = '#bffff2';
-  g.shadowBlur = 14;
+  g.shadowColor = '#bffff2'; g.shadowBlur = 14;
   magicIcon(g, c.magic.icon, 60, cy, 24, '#ffffff');
   g.restore();
   plate(g, c.name, MAGIC_FRAME[1], ah + 11);
@@ -86,17 +62,11 @@ function paintMagic(g, c, live) {
   text(g, 'MAGIC · BURNS', 60, 157, 9, '#7af7e0');
   costGem(g, c.cost, 16, 16, 14, live);
 }
-
 function paintBack(g) {
   frame(g, ['#ffe9a8', '#b8862a', '#4a3008']);
   artWindow(g, CARD_H - 18, ['#3a1f5e', '#0c0618']);
   g.beginPath();
-  for (let i = -CARD_H; i < CARD_W + CARD_H; i += 12) {
-    g.moveTo(i, 0);
-    g.lineTo(i + CARD_H, CARD_H);
-    g.moveTo(i + CARD_H, 0);
-    g.lineTo(i, CARD_H);
-  }
+  for (let i = -CARD_H; i < CARD_W + CARD_H; i += 12) { g.moveTo(i, 0); g.lineTo(i + CARD_H, CARD_H); g.moveTo(i + CARD_H, 0); g.lineTo(i, CARD_H); }
   stroke(g, 'rgba(246,196,83,0.18)', 1);
   g.restore();
   coinEmblem(g, 60, 84, 30);
@@ -104,27 +74,19 @@ function paintBack(g) {
 
 export function coinEmblem(g, x, y, r) {
   const cg = g.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r), w = Math.max(1.2, r * 0.08);
-  cg.addColorStop(0, '#fff3b8');
-  cg.addColorStop(0.55, '#f0b72e');
-  cg.addColorStop(1, '#7a4a06');
+  cg.addColorStop(0, '#fff3b8'); cg.addColorStop(0.55, '#f0b72e'); cg.addColorStop(1, '#7a4a06');
   g.save();
-  circle(g, x, y, r);
-  fill(g, cg);
-  stroke(g, '#3a2204', w);
-  circle(g, x, y, r * 0.78);
-  stroke(g, 'rgba(90,50,4,0.7)', w);
+  circle(g, x, y, r); fill(g, cg); stroke(g, '#3a2204', w);
+  circle(g, x, y, r * 0.78); stroke(g, 'rgba(90,50,4,0.7)', w);
   g.beginPath();
   g.moveTo(x - r * 0.42, y + r * 0.42);
   g.bezierCurveTo(x - r * 0.62, y - r * 0.1, x - r * 0.1, y - r * 0.62, x + r * 0.28, y - r * 0.38);
-  g.lineTo(x + r * 0.5, y - r * 0.5);
-  g.lineTo(x + r * 0.4, y - r * 0.22);
+  g.lineTo(x + r * 0.5, y - r * 0.5); g.lineTo(x + r * 0.4, y - r * 0.22);
   g.bezierCurveTo(x + r * 0.1, y - r * 0.2, x - r * 0.25, y, x - r * 0.05, y + r * 0.3);
   g.bezierCurveTo(x + r * 0.15, y + r * 0.5, x + r * 0.45, y + r * 0.2, x + r * 0.35, y + r * 0.05);
-  g.lineCap = 'round';
-  stroke(g, '#5a3404', r * 0.12);
+  g.lineCap = 'round'; stroke(g, '#5a3404', r * 0.12);
   g.restore();
 }
-
 function face(c, live, back) {
   const key = back ? 'back' : faceKey(c, live);
   if (!faces.has(key)) {
@@ -141,45 +103,27 @@ function face(c, live, back) {
 export function drawCard(g, c, x, y, s = 1, o = {}) {
   const t = o.t ?? 0, lift = o.lift ?? 0, hw = CARD_W / 2, hh = CARD_H / 2;
   let back = !!o.faceDown, sx = s;
-  if (o.flip != null) {
-    sx = s * Math.max(0.02, Math.abs(Math.cos(o.flip * Math.PI)));
-    if (o.flip < 0.5) back = !back;
-  }
-  g.save();
-  g.translate(x, y);
-  g.rotate(o.rot ?? 0);
-  g.scale(sx, s);
+  if (o.flip != null) { sx = s * Math.max(0.02, Math.abs(Math.cos(o.flip * Math.PI))); if (o.flip < 0.5) back = !back; }
+  g.save(); g.translate(x, y); g.rotate(o.rot ?? 0); g.scale(sx, s);
   const ts = !back && c && c.kind !== 'magic' ? TIER_STYLE[c.tier] : null;
   if ((ts && (c.tier === 'SSR' || c.tier === 'L')) || o.selected || o.glowBoost) {
     const col = o.selected ? '#7ff6ff' : ts ? ts.glow : '#7af7e0';
-    g.save();
-    g.shadowColor = col;
-    g.shadowBlur = 18 + Math.sin(t * 3) * 6 + (o.glowBoost ?? 0) * 20;
-    rrect(g, -hw + 2, -hh + 2, CARD_W - 4, CARD_H - 4, 10);
-    fill(g, col);
-    g.restore();
+    g.save(); g.shadowColor = col; g.shadowBlur = 18 + Math.sin(t * 3) * 6 + (o.glowBoost ?? 0) * 20;
+    rrect(g, -hw + 2, -hh + 2, CARD_W - 4, CARD_H - 4, 10); fill(g, col); g.restore();
   }
-  g.shadowColor = 'rgba(0,0,0,0.6)';
-  g.shadowBlur = 10 + lift * 14;
-  g.shadowOffsetY = 5 + lift * 8;
+  g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 10 + lift * 14; g.shadowOffsetY = 5 + lift * 8;
   g.drawImage(face(c, !!o.live || back, back), -hw, -hh, CARD_W, CARD_H);
   g.shadowColor = 'transparent';
   if (!back && c) {
-    const foil = c.kind === 'magic' ? 0.18 : { R: 0.16, SR: 0.22, SSR: 0.32, L: 0.5 }[c.tier];
-    const gx = -hw + (((t * 0.35 + (c.uid ?? 0) * 0.17) % 1.6) - 0.3) * (CARD_W + CARD_H);
-    g.save();
-    rrect(g, -hw + 1, -hh + 1, CARD_W - 2, CARD_H - 2, 11);
-    g.clip();
+    const foil = c.kind === 'magic' ? 0.18 : { R: 0.16, SR: 0.22, SSR: 0.32, L: 0.5 }[c.tier], gx = -hw + (((t * 0.35 + (c.uid ?? 0) * 0.17) % 1.6) - 0.3) * (CARD_W + CARD_H);
+    g.save(); rrect(g, -hw + 1, -hh + 1, CARD_W - 2, CARD_H - 2, 11); g.clip();
     g.globalCompositeOperation = 'lighter';
     g.fillStyle = grad(g, gx - 40, -hh, gx + 10, hh, ['rgba(255,255,255,0)', `rgba(255,250,230,${foil})`, 'rgba(255,255,255,0)']);
     g.fillRect(-hw, -hh, CARD_W, CARD_H);
     if (c.tier === 'L') {
       const sheen = g.createLinearGradient(-hw, -hh, hw, hh);
-      sheen.addColorStop(0, 'rgba(255,120,200,0)');
-      sheen.addColorStop(Math.max(0.01, ((t * 0.2) % 1) * 0.98), 'rgba(255,220,120,0.16)');
-      sheen.addColorStop(1, 'rgba(120,200,255,0)');
-      g.fillStyle = sheen;
-      g.fillRect(-hw, -hh, CARD_W, CARD_H);
+      sheen.addColorStop(0, 'rgba(255,120,200,0)'); sheen.addColorStop(Math.max(0.01, ((t * 0.2) % 1) * 0.98), 'rgba(255,220,120,0.16)'); sheen.addColorStop(1, 'rgba(120,200,255,0)');
+      g.fillStyle = sheen; g.fillRect(-hw, -hh, CARD_W, CARD_H);
     }
     g.restore();
   }

@@ -3,23 +3,17 @@ import { app, clock, tween, wait, ease, zone, over, pointer, took, writeSlot, ma
 import { createBattle, beginTurn, playCard, targetsFor, canAfford, attackOrder, resolveAttack, finishClash, battleOutcome } from '../rules/battle.js';
 import { chooseAction, predictStrikes } from '../rules/ai.js';
 import { ELEMENTS, ELEMENT_STYLE, ABILITIES, STADIUM_RULES, foeDeck } from '../data.js';
-import { deckSpecs, applyBattleResult } from '../meta/progress.js';
-import { GEAR } from '../meta/economy.js';
+import { deckSpecs, applyBattleResult, GEAR } from '../meta.js';
 import { drawArena, drawArenaFront, layer, W, H } from '../gfx/backdrop.js';
 import { drawCreature } from '../gfx/creature.js';
 import { drawCard, CARD_W, CARD_H } from '../gfx/cards.js';
-import { burst, elementBurst, shatter, ring } from '../gfx/particles.js';
-import { fx, shake, flash, hitStop, pop, banner, shakeOffset } from '../gfx/fx.js';
+import { burst, elementBurst, shatter, ring, fx, shake, flash, hitStop, pop, banner, shakeOffset } from '../gfx/fx.js';
 import { SERIF, GOLD, TAU, text, panel, bar, rrect, circle, fill, stroke, hexPath, elementBadge, statBadge, magicIcon, rgba, grad, glow, glyph, poly } from '../gfx/paint.js';
 import { button, say } from './widgets.js';
 
-// The table: a carved obsidian slab in the colosseum. Per side six monster slots (front 0-2, back 3-5), each
-// monster standing in front of its card laid in a carved recess, and three magic slots at the back edge where a
-// cast card is set face down, then flips as it activates.
-const POS = {
-  E: [[430, 352], [640, 352], [850, 352], [455, 282], [640, 282], [825, 282]],
-  P: [[400, 476], [640, 476], [880, 476], [375, 584], [640, 584], [905, 584]],
-};
+// The table: a carved obsidian slab in the colosseum. Per side six monster slots (front 0-2, back 3-5), each monster
+// standing in front of its card in a carved recess, and three magic slots where a cast card is set face down, then flips.
+const POS = { E: [[430, 352], [640, 352], [850, 352], [455, 282], [640, 282], [825, 282]], P: [[400, 476], [640, 476], [880, 476], [375, 584], [640, 584], [905, 584]] };
 const SCALE = { E: [0.62, 0.62, 0.62, 0.52, 0.52, 0.52], P: [0.82, 0.82, 0.82, 0.94, 0.94, 0.94] };
 const MSLOT = { E: [[505, 202], [640, 202], [775, 202]], P: [[480, 642], [640, 642], [800, 642]] };
 const SQ = 0.42, MS = 0.5, PLATE = { P: [160, 700], E: [180, 64] }, DECK = { P: [1200, 716], E: [1200, 64] };
@@ -35,15 +29,9 @@ function board(theme) {
   if (boards.has(theme)) return boards.get(theme);
   const [c, g] = layer(W, H), el = ELEMENT_STYLE[theme] ?? { light: '#ffe7a0' }, gold = theme === 'HALL', rng = makeRng(77);
   const slab = (d = 0) => { poly(g, [[372 + d, 176 + d], [908 - d, 176 + d], [1046 - d * 1.3, 668 - d], [234 + d * 1.3, 668 - d]]); g.closePath(); };
-  poly(g, [[234, 668], [1046, 668], [1036, 696], [244, 696]]);
-  fill(g, '#050308');
-  slab();
-  g.shadowColor = '#000';
-  g.shadowBlur = 40;
-  fill(g, grad(g, 0, 176, 0, 668, ['#262033', '#15111e', '#0b0910']));
-  g.shadowBlur = 0;
-  g.save();
-  g.clip();
+  poly(g, [[234, 668], [1046, 668], [1036, 696], [244, 696]]); fill(g, '#050308');
+  slab(); g.shadowColor = '#000'; g.shadowBlur = 40; fill(g, grad(g, 0, 176, 0, 668, ['#262033', '#15111e', '#0b0910'])); g.shadowBlur = 0;
+  g.save(); g.clip();
   for (let i = 0; i < 1600; i++) { g.fillStyle = rng.chance(0.5) ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.3)'; g.fillRect(234 + rng.next() * 812, 176 + rng.next() * 492, 1 + rng.next() * 3, 1); }
   for (let i = 0; i < 22; i++) {
     let x = 234 + rng.next() * 812, y = 176 + rng.next() * 492;
@@ -59,19 +47,13 @@ function board(theme) {
   slab(34); stroke(g, rgba(trim, 0.16), 1.5);
   k.forEach((a, e) => {
     const b = k[(e + 1) % 4], n = (Math.hypot(b[0] - a[0], b[1] - a[1]) / 26) | 0;
-    for (let j = 1; j < n; j++) {
-      const x = a[0] + ((b[0] - a[0]) * j) / n, y = a[1] + ((b[1] - a[1]) * j) / n;
-      poly(g, [[x, y - 4], [x + 6, y], [x, y + 4], [x - 6, y]]); fill(g, 'rgba(0,0,0,0.6)'); stroke(g, rgba(trim, 0.3), 1);
-    }
+    for (let j = 1; j < n; j++) { const x = a[0] + ((b[0] - a[0]) * j) / n, y = a[1] + ((b[1] - a[1]) * j) / n; poly(g, [[x, y - 4], [x + 6, y], [x, y + 4], [x - 6, y]]); fill(g, 'rgba(0,0,0,0.6)'); stroke(g, rgba(trim, 0.3), 1); }
     flat(g, ...a, 0.6, () => { circle(g, 0, 0, 16); fill(g, '#0a0810'); stroke(g, trim, 2); if (el.glyph) glyph(g, el.glyph, 0, 0, 9, trim); });
   });
   slab(); stroke(g, gold ? '#ffe08a' : '#4a3e60', 2.5);
   poly(g, [[236, 669], [1044, 669]]); stroke(g, rgba(trim, 0.45), 2);
   poly(g, [[318, 414], [962, 414]]); stroke(g, 'rgba(0,0,0,0.7)', 5);
-  ELEMENTS.forEach((e, i) => {
-    const st = ELEMENT_STYLE[e];
-    flat(g, 640 + (i - 2) * 120, 414, 0.5, () => { circle(g, 0, 0, 26); fill(g, '#0a0810'); stroke(g, rgba(st.color, 0.6), 2); glyph(g, st.glyph, 0, 0, 13, rgba(st.color, 0.85)); });
-  });
+  ELEMENTS.forEach((e, i) => { const st = ELEMENT_STYLE[e]; flat(g, 640 + (i - 2) * 120, 414, 0.5, () => { circle(g, 0, 0, 26); fill(g, '#0a0810'); stroke(g, rgba(st.color, 0.6), 2); glyph(g, st.glyph, 0, 0, 13, rgba(st.color, 0.85)); }); });
   for (const side of ['P', 'E']) {
     POS[side].forEach((_, i) => { const [x, y, s] = cardSpot(side, i); flat(g, x, y, SQ, () => recess(g, CARD_W * s + 8, CARD_H * s + 8)); });
     for (const [x, y] of MSLOT[side]) flat(g, x, y, MS, () => { recess(g, CARD_W * 0.5 + 8, CARD_H * 0.5 + 8); magicIcon(g, 'halo', 0, 0, 18, 'rgba(122,247,224,0.45)'); });
@@ -81,10 +63,8 @@ function board(theme) {
 }
 
 export let S = null;
-const A = new WeakMap();
-const anim = (m) => A.get(m) ?? A.set(m, { dx: 0, dy: 0, lean: 0, flash: 0, born: -9, hit: -9 }).get(m);
-const feet = (side, slot) => POS[side][slot];
-const hpOf = (m) => S.hp.get(m) ?? m.hp;
+const A = new WeakMap(), anim = (m) => A.get(m) ?? A.set(m, { dx: 0, dy: 0, lean: 0, flash: 0, born: -9, hit: -9 }).get(m);
+const feet = (side, slot) => POS[side][slot], hpOf = (m) => S.hp.get(m) ?? m.hp;
 function bodyOf(card) {
   for (const side of ['P', 'E']) { const i = S.view[side].indexOf(card); if (i >= 0) return [POS[side][i][0], POS[side][i][1] - 52 * SCALE[side][i]]; }
   return null;
@@ -93,9 +73,8 @@ function bodyOf(card) {
 export function setup(foe, seed, { player, instant = false } = {}) {
   const b = createBattle({ seed, rule: foe.rule, player: player ?? { name: 'You', deck: deckSpecs(app.p, GEAR) }, rival: { name: foe.name, title: foe.title, el: foe.el, deck: foeDeck(foe, seed) } });
   S = {
-    b, foe, seed, theme: foe.tier === 'champion' ? 'HALL' : foe.el, view: { P: Array(6).fill(null), E: Array(6).fill(null) },
-    hp: new WeakMap(), thp: { P: b.sides.P.hp, E: b.sides.E.hp }, plateHit: { P: -9, E: -9 }, arrived: new WeakSet(),
-    flights: [], handPos: new Map(), busy: true, selected: null, showcase: null, switchPulse: -9, mx: 0, my: 0,
+    b, foe, seed, theme: foe.tier === 'champion' ? 'HALL' : foe.el, view: { P: Array(6).fill(null), E: Array(6).fill(null) }, hp: new WeakMap(), thp: { P: b.sides.P.hp, E: b.sides.E.hp },
+    plateHit: { P: -9, E: -9 }, arrived: new WeakSet(), flights: [], handPos: new Map(), busy: true, selected: null, showcase: null, switchPulse: -9, mx: 0, my: 0,
     sets: { P: [null, null, null], E: [null, null, null] }, crowd: foe.tier === 'champion' ? 1 : Math.min(1, 0.15 + foe.lv / 20),
   };
   b.sides.E.intent = 'Sizing you up';
@@ -124,11 +103,7 @@ export const battleScene = {
 async function opening() {
   const { b, foe } = S, rule = STADIUM_RULES[foe.rule];
   banner(foe.name.toUpperCase(), { sub: foe.title + (rule ? ' · ' + rule.name : ''), size: 54, life: 1.9, y: 400 });
-  for (let i = 0; i < b.sides.P.hand.length; i++) {
-    deal('P', b.sides.P.hand[i]);
-    if (b.sides.E.hand[i]) deal('E', b.sides.E.hand[i]);
-    await wait(0.08);
-  }
+  for (let i = 0; i < b.sides.P.hand.length; i++) { deal('P', b.sides.P.hand[i]); if (b.sides.E.hand[i]) deal('E', b.sides.E.hand[i]); await wait(0.08); }
   await wait(0.6);
   beginTurn(b, 'P');
   await playEvents();
@@ -137,10 +112,7 @@ async function opening() {
 
 function handSlots(key) {
   const hand = S.b.sides[key].hand, n = hand.length, P = key === 'P', gap = P ? Math.min(96, 760 / Math.max(1, n)) : Math.min(50, 420 / Math.max(1, n));
-  return hand.map((card, i) => {
-    const off = i - (n - 1) / 2;
-    return P ? { card, x: 640 + off * gap, y: 736 + off * off * 1.3, rot: off * 0.03, s: 0.84, gap } : { card, x: 640 + off * gap, y: 44 - off * off * 0.5, rot: -off * 0.04, s: 0.56, gap };
-  });
+  return hand.map((card, i) => { const off = i - (n - 1) / 2; return P ? { card, x: 640 + off * gap, y: 736 + off * off * 1.3, rot: off * 0.03, s: 0.84, gap } : { card, x: 640 + off * gap, y: 44 - off * off * 0.5, rot: -off * 0.04, s: 0.56, gap }; });
 }
 const handTarget = (key, card) => { const h = handSlots(key).find((x) => x.card === card); return h ? [h.x, h.y, h.rot] : [640, key === 'P' ? 736 : 44, 0]; };
 const handFrom = (card, side) => S.handPos.get(card.uid) ?? [640, side === 'P' ? 736 : 34];
@@ -161,7 +133,6 @@ function flight(card, from, to, o = {}) {
     if (o.trail && clock.frame % 2 === 0) burst('star', f.x, f.y, 1, { speed: 30, color: o.trail, size: 9, life: 0.5 });
   }, ease.inOut).then(() => S.flights.splice(S.flights.indexOf(f), 1));
 }
-
 const deal = (key, card) => flight(card, DECK[key], handTarget(key, card), { faceDown: key === 'E', flip: key === 'P', s0: 0.5, s1: key === 'P' ? 0.84 : 0.56, arc: 40, dur: 0.38 }).then(() => S.arrived.add(card));
 
 export async function playEvents() {
@@ -235,11 +206,7 @@ const ANIM = {
   async strike(ev) {
     const to = ev.to ? bodyOf(ev.to) : ev.trainer ? PLATE[ev.trainer] : null, from = ev.from && !ev.thorns ? bodyOf(ev.from) : null;
     if (!to) return;
-    if (!from) {
-      if (ev.spell) burst('spark', to[0], to[1] - 40, 10, { speed: 260, dir: Math.PI / 2, spread: 0.6 });
-      impact(ev, to);
-      return wait(0.28);
-    }
+    if (!from) { if (ev.spell) burst('spark', to[0], to[1] - 40, 10, { speed: 260, dir: Math.PI / 2, spread: 0.6 }); impact(ev, to); return wait(0.28); }
     const a = anim(ev.from), dx = (to[0] - from[0]) * 0.6, dy = (to[1] - from[1]) * 0.6;
     await tween(0.14, (k) => { a.lean = -0.9 * k; });
     await tween(0.1, (k) => { a.dx = dx * k; a.dy = dy * k; a.lean = -0.9 + 1.9 * k; }, ease.in);
@@ -254,11 +221,8 @@ const ANIM = {
   },
   // The hook: the fallen monster shatters and its card flies to the winner's hand.
   async ko(ev) {
-    const { card, side, slot } = ev, [x, y] = feet(side, slot), s = SCALE[side][slot];
-    const st = card.el ? ELEMENT_STYLE[card.el] : { color: '#c8a878', light: '#f0dcb8', deep: '#6a4a2a' };
-    flash(0.4);
-    shake(15);
-    hitStop(0.1);
+    const { card, side, slot } = ev, [x, y] = feet(side, slot), s = SCALE[side][slot], st = card.el ? ELEMENT_STYLE[card.el] : { color: '#c8a878', light: '#f0dcb8', deep: '#6a4a2a' };
+    flash(0.4); shake(15); hitStop(0.1);
     shatter(x, y - 50 * s, [st.color, st.light, '#ffffff', st.deep]);
     S.view[side][slot] = null;
     pop('KO!', x + 96 * s, y - 20 * s, { color: '#ffffff', size: 44 });
@@ -271,14 +235,8 @@ const ANIM = {
       await flight(card, [x, y - 60 * s], handTarget(ev.by, card), { faceDown: !mine, flip: !mine, s0: 0.55, s1: mine ? 0.84 : 0.56, dur: 1, arc: 190, spin: true, trail: col });
       S.arrived.add(card);
       tween(0.3, (k) => { fx.bars = 1 - k; });
-    } else if (ev.switched || ev.where) {
-      S.arrived.add(card);
-      pop(ev.where === 'discard' ? 'HAND FULL: DISCARDED' : 'BACK TO HAND', x, y - 40, { size: 24, color: '#ffe0a0' });
-      await wait(0.3);
-    } else if (ev.fainted || ev.token) {
-      pop(card.token ? 'SMASHED' : 'FAINTED', x, y - 40, { size: 28, color: '#c8c0d8' });
-      await wait(0.3);
-    }
+    } else if (ev.switched || ev.where) { S.arrived.add(card); pop(ev.where === 'discard' ? 'HAND FULL: DISCARDED' : 'BACK TO HAND', x, y - 40, { size: 24, color: '#ffe0a0' }); await wait(0.3); }
+    else if (ev.fainted || ev.token) { pop(card.token ? 'SMASHED' : 'FAINTED', x, y - 40, { size: 28, color: '#c8c0d8' }); await wait(0.3); }
   },
   async revive(ev) {
     const at = bodyOf(ev.card);
@@ -312,7 +270,6 @@ async function playerPlay(card, target) {
   S.busy = false;
   if (S.b.over) finish();
 }
-
 async function clash(key) {
   const b = S.b;
   for (const m of attackOrder(b, key)) { if (b.over) break; resolveAttack(b, m); await playEvents(); }
@@ -342,13 +299,11 @@ async function endTurn() {
   if (b.over) return finish();
   S.busy = false;
 }
-
 function finish() {
   const outcome = battleOutcome(S.b), res = applyBattleResult(app.p, S.foe, outcome, S.seed);
   writeSlot('auto', app.p);
   app.go('result', { res, outcome, foe: S.foe, theme: S.theme });
 }
-
 function pick(card) {
   const b = S.b, instant = card.kind === 'magic' && card.magic.target === 'none';
   if (S.busy || b.active !== 'P') return say('Wait for your turn');
@@ -362,17 +317,11 @@ function pick(card) {
 // A slot you can target glows in your colour (red on the rival's side).
 function glowSlot(g, side, i) {
   const [x, y, s] = cardSpot(side, i);
-  flat(g, x, y, SQ, () => {
-    rrect(g, (-CARD_W * s) / 2 - 4, (-CARD_H * s) / 2 - 4, CARD_W * s + 8, CARD_H * s + 8, 9);
-    g.shadowColor = side === 'P' ? '#6fe3ff' : '#ff7a5a';
-    g.shadowBlur = 26;
-    stroke(g, rgba('#ffffff', 0.6 + Math.sin(clock.t * 8) * 0.3), 5);
-  });
+  flat(g, x, y, SQ, () => { rrect(g, (-CARD_W * s) / 2 - 4, (-CARD_H * s) / 2 - 4, CARD_W * s + 8, CARD_H * s + 8, 9); g.shadowColor = side === 'P' ? '#6fe3ff' : '#ff7a5a'; g.shadowBlur = 26; stroke(g, rgba('#ffffff', 0.6 + Math.sin(clock.t * 8) * 0.3), 5); });
 }
 
 function monster(g, side, slot, m) {
-  const [x, y] = feet(side, slot), s = SCALE[side][slot], a = anim(m);
-  const born = Math.min(1, (clock.t - a.born) / 0.35), rk = Math.min(1, (clock.t - a.hit) / 0.3);
+  const [x, y] = feet(side, slot), s = SCALE[side][slot], a = anim(m), born = Math.min(1, (clock.t - a.born) / 0.35), rk = Math.min(1, (clock.t - a.hit) / 0.3);
   const recoil = rk < 1 ? Math.sin(rk * Math.PI) * 16 * (side === 'P' ? -1 : 1) : 0, sc = s * (0.6 + 0.4 * ease.back(born));
   g.save();
   g.globalAlpha = born;
@@ -385,11 +334,7 @@ function monster(g, side, slot, m) {
   }
   g.restore();
   const icons = Object.keys(STATUS).filter((k) => m.status[k]);
-  icons.forEach((k, i) => {
-    const ix = x + (i - (icons.length - 1) / 2) * 26 * s, iy = y - 112 * s;
-    circle(g, ix, iy, 12); fill(g, 'rgba(16,8,30,0.85)'); stroke(g, '#7af7e0', 1.5);
-    magicIcon(g, STATUS[k][0], ix, iy, 8, '#bffff2');
-  });
+  icons.forEach((k, i) => { const ix = x + (i - (icons.length - 1) / 2) * 26 * s, iy = y - 112 * s; circle(g, ix, iy, 12); fill(g, 'rgba(16,8,30,0.85)'); stroke(g, '#7af7e0', 1.5); magicIcon(g, STATUS[k][0], ix, iy, 8, '#bffff2'); });
   if (m.status.shield || m.status.frozen) {
     g.save();
     g.beginPath();
@@ -416,17 +361,15 @@ function plate(g, key) {
   panel(g, x, y, w, h, 14, 0.72, P ? '#7ff6ff' : '#ff8a6a');
   text(g, P ? 'YOU' : s.name, x + 16, y + 26, P ? 26 : 22, '#fff1d0', { ...L, font: SERIF, maxW: 300 });
   if (!P) text(g, s.title, x + 16, y + 48, 14, '#ffb8a0', { al: 'left', wt: 700 });
-  const hy = y + (P ? 52 : 60), hp = Math.max(0, S.thp[key]);
+  const hy = y + (P ? 52 : 60), hp = Math.max(0, S.thp[key]), ey = y + (P ? 114 : 92), r = P ? 11 : 8, x0 = x + (P ? 26 : 76);
   bar(g, x + 16, hy, w - 120, 18, hp / s.maxHp, hp / s.maxHp > 0.35 ? '#ff5a6a' : '#ff2a2a', '#8a1a2a');
   text(g, 'LIFE', x + 22, hy + 10, 13, '#fff', L);
   text(g, `${hp}/${s.maxHp}`, x + w - 16, hy + 10, 22, '#fff', { al: 'right', wt: 900, font: SERIF, lw: 4 });
-  const ey = y + (P ? 114 : 92), r = P ? 11 : 8, x0 = x + (P ? 26 : 76);
   text(g, P ? 'ENERGY BANK' : 'BANK', x + 16, P ? y + 82 : ey, P ? 14 : 13, '#7ff6ff', L);
   for (let i = 0; i < 10; i++) {
     const on = i < s.energy;
     hexPath(g, x0 + i * r * 2.1, ey, r);
-    g.shadowColor = '#4fe3ff';
-    g.shadowBlur = on ? 10 : 0;
+    g.shadowColor = '#4fe3ff'; g.shadowBlur = on ? 10 : 0;
     fill(g, on ? '#4fe3ff' : 'rgba(255,255,255,0.08)');
     g.shadowBlur = 0;
     stroke(g, on ? '#dffaff' : 'rgba(255,255,255,0.3)', 1.5);
@@ -435,14 +378,12 @@ function plate(g, key) {
   if (P) text(g, '+3 each turn · unused energy is banked (max 10)', x + 16, y + 140, 13, '#bcd8e8', { al: 'left', wt: 700 });
   g.restore();
 }
-
 function piles(g, key) {
   const s = S.b.sides[key], [x, y] = DECK[key];
   for (let i = Math.min(4, s.deck.length) - 1; i >= 0; i--) drawCard(g, null, x + i * 2, y - i * 2, 0.5, { faceDown: true, rot: 0.04 });
   text(g, String(s.deck.length), x, y, 30, '#fff', { wt: 900, font: SERIF, lw: 5 });
   text(g, `DECK ${s.deck.length} · DISCARD ${s.discard.length} · BURNED ${s.burned.length}`, x - 36, y + (key === 'P' ? -62 : 62), 13, '#e8dcff', { al: 'right', lw: 3 });
 }
-
 function hands(g) {
   const b = S.b, mine = b.active === 'P' && !S.busy, list = handSlots('P');
   for (const h of handSlots('E')) { S.handPos.set(h.card.uid, [h.x, h.y]); if (S.arrived.has(h.card)) drawCard(g, h.card, h.x, h.y, h.s, { faceDown: true, rot: h.rot }); }
@@ -455,10 +396,7 @@ function hands(g) {
     zone(h.x - h.gap / 2, h.y - 80, w, 160, () => pick(h.card));
   });
   const opts = (h, up) => ({ rot: up ? 0 : h.rot, t: clock.t, live: mine && canAfford(b, 'P', h.card), selected: S.selected === h.card, lift: up });
-  list.forEach((h, i) => {
-    const up = S.selected === h.card ? 1 : 0;
-    if (S.arrived.has(h.card) && (i !== hot || up)) drawCard(g, h.card, h.x, h.y - up * 58, h.s + up * 0.18, opts(h, up));
-  });
+  list.forEach((h, i) => { const up = S.selected === h.card ? 1 : 0; if (S.arrived.has(h.card) && (i !== hot || up)) drawCard(g, h.card, h.x, h.y - up * 58, h.s + up * 0.18, opts(h, up)); });
   const h = list[hot];
   if (h && S.arrived.has(h.card) && S.selected !== h.card) drawCard(g, h.card, h.x, h.y - 96, 1.12, opts(h, 1));
 }
@@ -486,17 +424,10 @@ function sidePanels(g) {
   for (const side of ['P', 'E']) for (const m of S.view[side]) if (m) for (const k in STATUS) if (m.status[k]) active.push([k, `${STATUS[k][1]} · ${m.name}`, side === 'P']);
   panel(g, 14, 178, 276, 70 + (rule ? 46 : 0) + Math.max(1, Math.min(6, active.length)) * 26, 12, 0.62);
   let y = 200;
-  if (rule) {
-    text(g, `STADIUM RULE: ${rule.name.toUpperCase()}`, 28, y, 13, GOLD, L);
-    text(g, rule.text, 28, y + 20, 13, '#efe6ff', { al: 'left', wt: 600, maxW: 250 });
-    y += 46;
-  }
+  if (rule) { text(g, `STADIUM RULE: ${rule.name.toUpperCase()}`, 28, y, 13, GOLD, L); text(g, rule.text, 28, y + 20, 13, '#efe6ff', { al: 'left', wt: 600, maxW: 250 }); y += 46; }
   text(g, 'ACTIVE MAGIC', 28, y, 13, '#7af7e0', L);
   if (!active.length) text(g, 'none yet', 28, y + 24, 14, '#9a90b0', { al: 'left', wt: 600 });
-  active.slice(0, 6).forEach(([k, label, mine], i) => {
-    magicIcon(g, STATUS[k][0], 38, y + 24 + i * 26, 9, mine ? '#9ff6ff' : '#ffb0a0');
-    text(g, label, 56, y + 25 + i * 26, 14, mine ? '#dff8ff' : '#ffd8d0', { al: 'left', wt: 700, maxW: 220 });
-  });
+  active.slice(0, 6).forEach(([k, label, mine], i) => { magicIcon(g, STATUS[k][0], 38, y + 24 + i * 26, 9, mine ? '#9ff6ff' : '#ffb0a0'); text(g, label, 56, y + 25 + i * 26, 14, mine ? '#dff8ff' : '#ffd8d0', { al: 'left', wt: 700, maxW: 220 }); });
   // The element cycle: each element beats the next one round the ring (+15% dealt; the reverse is -15%).
   const cx = 1140, cy = 230, at = (i) => [cx + Math.cos(-Math.PI / 2 + (i * TAU) / 5) * 58, cy + Math.sin(-Math.PI / 2 + (i * TAU) / 5) * 58];
   panel(g, cx - 126, 130, 252, 176, 14, 0.62);
@@ -541,17 +472,10 @@ function drawBattle(g) {
   for (const side of ['E', 'P']) S.sets[side].forEach((st, i) => st && flat(g, ...MSLOT[side][i], MS, () => drawCard(g, st.card, 0, 0, 0.5, st.flip == null ? { faceDown: true } : { flip: st.flip, t })));
   if (myTurn) intentArrows(g);
   for (const [side, slot] of DRAW_ORDER) if (S.view[side][slot]) monster(g, side, slot, S.view[side][slot]);
-  for (const tg of targets) {
-    if (tg.slot < 0) continue;
-    const [x, y] = feet(tg.side, tg.slot), s = SCALE[tg.side][tg.slot];
-    zone(x - 75 * s, y - 130 * s, 150 * s, 150 * s, () => playerPlay(sel, tg));
-  }
+  for (const tg of targets) if (tg.slot >= 0) { const [x, y] = feet(tg.side, tg.slot), s = SCALE[tg.side][tg.slot]; zone(x - 75 * s, y - 130 * s, 150 * s, 150 * s, () => playerPlay(sel, tg)); }
   drawArenaFront(g, S.theme, t, S.mx);
   g.restore();
-  plate(g, 'E');
-  plate(g, 'P');
-  piles(g, 'E');
-  piles(g, 'P');
+  plate(g, 'E'); plate(g, 'P'); piles(g, 'E'); piles(g, 'P');
   sidePanels(g);
   button(g, myTurn ? 'END TURN' : b.active === 'E' ? "RIVAL'S TURN" : 'CLASH!', 1014, 548, 252, 64, endTurn, { primary: true, disabled: !myTurn, size: 28 });
   if (myTurn) text(g, 'Space / Enter', 1140, 626, 12, '#c8bede', { wt: 700 });
@@ -559,10 +483,7 @@ function drawBattle(g) {
   if (sel) text(g, sel.kind === 'magic' && sel.magic.target === 'none' ? `Click ${sel.name} again to cast` : 'Pick a glowing target', 640, 610, 20, '#bffff2', { lw: 4 });
   if (S.showcase) {
     const k = S.showcase.burn > 0 ? Math.min(1, (t - S.showcase.burn) / 0.5) : 0;
-    g.save();
-    g.globalAlpha = 1 - k;
-    drawCard(g, S.showcase.card, 640, 392 - k * 30, 1.25 + k * 0.1, { t, glowBoost: 1 - k });
-    g.restore();
+    g.save(); g.globalAlpha = 1 - k; drawCard(g, S.showcase.card, 640, 392 - k * 30, 1.25 + k * 0.1, { t, glowBoost: 1 - k }); g.restore();
   }
   for (const f of S.flights) flat(g, f.x, f.y, f.sy, () => drawCard(g, f.card, 0, 0, f.s, { rot: f.rot, faceDown: f.faceDown, flip: f.flip, t, lift: 0.8 }));
   if (!S.busy) tooltip(g);

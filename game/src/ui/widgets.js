@@ -3,8 +3,7 @@ import { app, zone, over, pointer, clock, SLOTS, slotInfo, readSlot, writeSlot, 
 import { SERIF, SANS, GOLD, rrect, circle, fill, stroke, grad, text, panel, bar, rgba, shade, glow } from '../gfx/paint.js';
 import { coinEmblem, drawCard } from '../gfx/cards.js';
 import { makeMonster, makeMagic } from '../rules/battle.js';
-import { GEAR } from '../meta/economy.js';
-import { capacityAt, expToNext, badgeCount } from '../meta/progress.js';
+import { GEAR, capacityAt, expToNext, badgeCount } from '../meta.js';
 
 export function button(g, label, x, y, w, h, fn, o = {}) {
   const off = !!o.disabled, hot = !off && over(x, y, w, h), base = o.color ?? (o.primary ? '#e3a12a' : '#3d2b5e');

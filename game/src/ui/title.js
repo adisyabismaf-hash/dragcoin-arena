@@ -1,7 +1,7 @@
 // Title: the five legendaries, the hook, NEW GAME / CONTINUE / LOAD, and a footer counted from the data.
 import { app, clock, pointer, latestSlot, readSlot } from '../core.js';
 import { MONSTERS, MONSTER_COUNT, LEGENDARY_COUNT, LEGEND_TITLES, ELEMENTS, MAGIC_COUNT, STADIUM_COUNT } from '../data.js';
-import { newProfile } from '../meta/progress.js';
+import { newProfile } from '../meta.js';
 import { drawArena, drawArenaFront, W } from '../gfx/backdrop.js';
 import { drawCreature } from '../gfx/creature.js';
 import { SERIF, GOLD, text, glow, grad } from '../gfx/paint.js';

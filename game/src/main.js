@@ -2,8 +2,7 @@
 // loop: clock, scene, particles, effects, bloom.
 import { app, tick, bindInput, endFrame } from './core.js';
 import { W, H } from './gfx/backdrop.js';
-import { updateParticles, drawParticles } from './gfx/particles.js';
-import { fx, updateFx, drawPops, drawBanners, drawScreenFx, bloom } from './gfx/fx.js';
+import { fx, updateFx, drawPops, drawBanners, drawScreenFx, bloom, updateParticles, drawParticles } from './gfx/fx.js';
 import { drawToast } from './ui/widgets.js';
 import { titleScene } from './ui/title.js';
 import { mapScene } from './ui/map.js';
@@ -15,7 +14,6 @@ import { trainingScene } from './ui/training.js';
 
 const canvas = document.getElementById('stage'), g = canvas.getContext('2d');
 let ratio = 1;
-
 function fit() {
   const s = Math.min(innerWidth / W, innerHeight / H);
   canvas.style.width = `${Math.floor(W * s)}px`;
@@ -24,19 +22,13 @@ function fit() {
   canvas.width = Math.round(W * ratio);
   canvas.height = Math.round(H * ratio);
 }
-
 Object.assign(app.scenes, { title: titleScene, map: mapScene, battle: battleScene, result: resultScene, hall: hallScene, shop: shopScene, training: trainingScene });
 
 function step(dt) {
   if (fx.stop > 0) fx.stop -= dt;
-  else {
-    tick(dt);
-    app.scene.update?.(dt);
-    updateParticles(dt);
-  }
+  else { tick(dt); app.scene.update?.(dt); updateParticles(dt); }
   updateFx(dt);
 }
-
 function render() {
   g.setTransform(ratio, 0, 0, ratio, 0, 0);
   g.globalAlpha = 1;
@@ -59,12 +51,7 @@ bindInput(canvas, W, H);
 if (location.search.includes('shot=')) window.__frames = { step, render };
 else {
   let last = performance.now();
-  const frame = (now) => {
-    step(Math.min(0.05, (now - last) / 1000));
-    last = now;
-    render();
-    requestAnimationFrame(frame);
-  };
+  const frame = (now) => { step(Math.min(0.05, (now - last) / 1000)); last = now; render(); requestAnimationFrame(frame); };
   app.go('title');
   requestAnimationFrame(frame);
 }

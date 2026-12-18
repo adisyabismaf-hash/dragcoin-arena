@@ -1,7 +1,7 @@
 // The Main Hall: leaderboard, and the final against the Grand Champion once all five badges are won.
 import { app, clock } from '../core.js';
 import { NODE, foeOf } from '../data.js';
-import { leaderboard, badgeCount, finalOpen } from '../meta/progress.js';
+import { leaderboard, badgeCount, finalOpen } from '../meta.js';
 import { drawArena, drawFinish, W } from '../gfx/backdrop.js';
 import { SERIF, GOLD, text, panel, rrect, fill } from '../gfx/paint.js';
 import { button, topBar } from './widgets.js';

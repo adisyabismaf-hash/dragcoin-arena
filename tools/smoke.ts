@@ -13,7 +13,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const BATTLES = `(async () => {
   const { app } = await import('/src/core.js');
-  const { newProfile } = await import('/src/meta/progress.js');
+  const { newProfile } = await import('/src/meta.js');
   const { NODE, foeOf } = await import('/src/data.js');
   const { step, render } = window.__frames;
   const B = await import('/src/ui/battle.js');

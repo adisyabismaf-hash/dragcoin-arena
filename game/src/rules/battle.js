@@ -24,17 +24,12 @@ export function makeMonster(spec, side, rule = null) {
     atk: st.atk, def: st.def, spd: st.spd, ability: spec.hidden ? sp.ability : null, owner: side, side, ref: spec.uid ?? null, sick: true, status: blankStatus(),
   };
 }
-
-export function makeMagic(id, side, ref = null) {
-  const m = MAGIC_BY_ID[id];
-  return { uid: nextUid++, kind: 'magic', id, name: m.name, cost: m.cost, magic: m, owner: side, side, ref };
-}
+export function makeMagic(id, side, ref = null) { const m = MAGIC_BY_ID[id]; return { uid: nextUid++, kind: 'magic', id, name: m.name, cost: m.cost, magic: m, owner: side, side, ref }; }
 
 export function createBattle({ seed = 1, player, rival, rule = null }) {
   const rng = makeRng(seed), b = { rng, rule, turn: 0, active: null, over: false, winner: null, log: [], events: [], captures: { P: 0, E: 0 }, sides: {} };
   for (const [key, who] of [['P', player], ['E', rival]]) {
-    const deck = rng.shuffle(who.deck.map((spec) => (spec.magic ? makeMagic(spec.magic, key, spec.uid) : makeMonster(spec, key, rule))));
-    const champ = rule === 'crown' && key === 'E', hp = champ ? 45 : who.hp ?? RULES.trainerHp;
+    const deck = rng.shuffle(who.deck.map((spec) => (spec.magic ? makeMagic(spec.magic, key, spec.uid) : makeMonster(spec, key, rule)))), champ = rule === 'crown' && key === 'E', hp = champ ? 45 : who.hp ?? RULES.trainerHp;
     b.sides[key] = { key, name: who.name, title: who.title ?? '', el: who.el ?? null, hp, maxHp: hp, energy: champ ? 3 : 0, deck, hand: [], burned: [], discard: [], slots: Array(6).fill(null), turns: 0, intent: '' };
   }
   drawCards(b, 'P', RULES.startHand);
@@ -42,20 +37,11 @@ export function createBattle({ seed = 1, player, rival, rule = null }) {
   b.events.length = 0;
   return b;
 }
-
-function emit(b, ev) {
-  b.events.push(ev);
-  if (ev.text && b.log.push(ev.text) > 30) b.log.shift();
-}
-
+function emit(b, ev) { b.events.push(ev); if (ev.text && b.log.push(ev.text) > 30) b.log.shift(); }
 function drawCards(b, key, n) {
   const s = b.sides[key];
   for (let i = 0; i < n; i++) {
-    if (!s.deck.length) {
-      damageTrainer(b, key, RULES.fatigue);
-      emit(b, { t: 'fatigue', side: key, dmg: RULES.fatigue, text: `${s.name} has no cards left: ${RULES.fatigue} fatigue` });
-      continue;
-    }
+    if (!s.deck.length) { damageTrainer(b, key, RULES.fatigue); emit(b, { t: 'fatigue', side: key, dmg: RULES.fatigue, text: `${s.name} has no cards left: ${RULES.fatigue} fatigue` }); continue; }
     const card = s.deck.shift(), full = s.hand.length >= RULES.maxHand;
     (full ? s.discard : s.hand).push(card);
     emit(b, full ? { t: 'overdraw', side: key, card, text: `${s.name}'s hand is full: ${card.name} is discarded` } : { t: 'draw', side: key, card });
@@ -70,20 +56,14 @@ export function beginTurn(b, key) {
   s.energy = Math.min(RULES.energyCap, before + RULES.energyPerTurn);
   emit(b, { t: 'energy', side: key, gain: s.energy - before, banked: before });
   if (s.turns++ > 0) drawCards(b, key, RULES.drawPerTurn);
-  for (const m of onBoard(b, key)) {
-    m.sick = false;
-    if (b.rule === 'tide') heal(b, m, 2);
-    if (m.ability === 'regen') heal(b, m, 3);
-  }
+  for (const m of onBoard(b, key)) { m.sick = false; if (b.rule === 'tide') heal(b, m, 2); if (m.ability === 'regen') heal(b, m, 3); }
   checkOver(b);
 }
 
 export function targetsFor(b, key, card) {
   const t = card.kind === 'monster' ? 'empty' : card.magic.target, side = b.sides[t === 'enemy' ? other(key) : key], list = [];
   if (t === 'none') return [{ side: key, slot: -1 }];
-  side.slots.forEach((m, i) => {
-    if (t === 'empty' ? !m : t === 'slot' ? !m && i < 3 : m && !m.token) list.push({ side: side.key, slot: i });
-  });
+  side.slots.forEach((m, i) => { if (t === 'empty' ? !m : t === 'slot' ? !m && i < 3 : m && !m.token) list.push({ side: side.key, slot: i }); });
   return list;
 }
 
@@ -138,11 +118,7 @@ function castMagic(b, key, card, target) {
 
 function spellHit(b, byKey, t, amount) {
   if (!t || !isOnBoard(b, t)) return 0;
-  if (t.status.shield) {
-    t.status.shield = false;
-    emit(b, { t: 'strike', to: t, dmg: 0, blocked: true, spell: true });
-    return 0;
-  }
+  if (t.status.shield) { t.status.shield = false; emit(b, { t: 'strike', to: t, dmg: 0, blocked: true, spell: true }); return 0; }
   const dealt = Math.min(t.hp, amount);
   emit(b, { t: 'strike', to: t, dmg: amount, mult: 1, spell: true });
   if ((t.hp -= amount) <= 0) knockOut(b, t, byKey);
@@ -159,26 +135,19 @@ export function targetOf(b, m) {
   const t = onBoard(b, foe.key).find((x) => x.status.taunt > 0) ?? foe.slots[lane] ?? foe.slots[lane + 3];
   return t ? { kind: 'monster', card: t } : { kind: 'trainer', side: foe.key };
 }
-
 export function strikeDamage(att, def) {
   const st = att.status, atk = att.atk * (st.weak > 0 ? 0.6 : 1) * (st.rally ? 1.3 : 1) * (att.ability === 'fury' && att.hp * 2 < att.maxHp ? 1.4 : 1);
   if (!def) return { dmg: Math.max(1, Math.round(atk)), mult: 1 };
   const mult = elementMultiplier(att.el, def.el);
   return { dmg: Math.max(1, Math.round(atk * mult - def.def / 2) - (def.ability === 'thick' ? 2 : 0)), mult };
 }
-
 export const attackOrder = (b, key) => onBoard(b, key).filter((m) => !m.token && !m.sick && m.atk > 0).sort((x, y) => y.spd - x.spd || slotOf(b, x) - slotOf(b, y));
 
 export function resolveAttack(b, m) {
   const res = { attacker: m };
   if (b.over || !isOnBoard(b, m)) return { ...res, skipped: true };
-  if (m.status.frozen > 0) {
-    m.status.frozen = 0;
-    emit(b, { t: 'frozen', card: m, text: `${m.name} is frozen and cannot strike` });
-    return { ...res, skipped: true, frozen: true };
-  }
-  const aim = (res.aim = targetOf(b, m)), def = aim.card, { dmg, mult } = strikeDamage(m, def ?? null);
-  const backlash = (by, n) => { if ((m.hp -= n) <= 0) knockOut(b, m, by.side); };
+  if (m.status.frozen > 0) { m.status.frozen = 0; emit(b, { t: 'frozen', card: m, text: `${m.name} is frozen and cannot strike` }); return { ...res, skipped: true, frozen: true }; }
+  const aim = (res.aim = targetOf(b, m)), def = aim.card, { dmg, mult } = strikeDamage(m, def ?? null), backlash = (by, n) => { if ((m.hp -= n) <= 0) knockOut(b, m, by.side); };
   m.status.confused = false;
   if (!def) {
     emit(b, { t: 'strike', from: m, trainer: aim.side, dmg, text: `${m.name} hits ${b.sides[aim.side].name} for ${dmg}` });
@@ -196,10 +165,7 @@ export function resolveAttack(b, m) {
     emit(b, { t: 'strike', from: m, to: def, dmg, mult, confused: aim.confused, text: `${m.name} hits ${def.name} for ${dmg}${mult > 1 ? ' (super effective)' : mult < 1 ? ' (resisted)' : ''}` });
     def.hp -= dmg;
     if (m.ability === 'vamp') heal(b, m, Math.round(dmg * 0.3));
-    if (def.ability === 'thorns' && isOnBoard(b, m)) {
-      emit(b, { t: 'strike', from: def, to: m, dmg: 2, mult: 1, thorns: true });
-      backlash(def, 2);
-    }
+    if (def.ability === 'thorns' && isOnBoard(b, m)) { emit(b, { t: 'strike', from: def, to: m, dmg: 2, mult: 1, thorns: true }); backlash(def, 2); }
     if (def.hp <= 0) knockOut(b, def, m.side);
   }
   checkOver(b);
@@ -210,42 +176,23 @@ export function resolveAttack(b, m) {
 function knockOut(b, victim, bySide) {
   const owner = victim.side, s = b.sides[owner], slot = s.slots.indexOf(victim), ko = { t: 'ko', card: victim, side: owner, slot, by: bySide };
   if (slot < 0) return;
-  if (victim.status.revive) {
-    victim.status.revive = false;
-    victim.hp = Math.ceil(victim.maxHp / 2);
-    return emit(b, { t: 'revive', card: victim, text: `${victim.name} rises again!` });
-  }
+  if (victim.status.revive) { victim.status.revive = false; victim.hp = Math.ceil(victim.maxHp / 2); return emit(b, { t: 'revive', card: victim, text: `${victim.name} rises again!` }); }
   s.slots[slot] = null;
   if (victim.token) return emit(b, { ...ko, token: true, text: 'The decoy is smashed' });
   Object.assign(victim, { hp: Math.max(1, Math.ceil(victim.maxHp * RULES.capturedHpShare)), status: blankStatus(), sick: true });
-  if (!bySide || victim.ability === 'loyal') {
-    s.discard.push(victim);
-    return emit(b, { ...ko, fainted: true, text: `${victim.name} faints` });
-  }
+  if (!bySide || victim.ability === 'loyal') { s.discard.push(victim); return emit(b, { ...ko, fainted: true, text: `${victim.name} faints` }); }
   const taker = b.sides[bySide], switched = bySide !== owner, where = taker.hand.length < RULES.maxHand ? 'hand' : 'discard';
   if (switched) b.captures[bySide]++;
   victim.side = bySide;
   taker[where].push(victim);
   emit(b, { ...ko, switched, where, text: switched ? `${victim.name} joins ${taker.name}!` : `${victim.name} falls back to ${taker.name}'s hand` });
 }
-
-function mend(b, o, amount, ev) {
-  const before = o.hp;
-  o.hp = Math.min(o.maxHp, o.hp + amount);
-  if (o.hp > before) emit(b, { ...ev, amount: o.hp - before });
-}
+function mend(b, o, amount, ev) { const before = o.hp; o.hp = Math.min(o.maxHp, o.hp + amount); if (o.hp > before) emit(b, { ...ev, amount: o.hp - before }); }
 const heal = (b, m, amount) => mend(b, m, amount, { t: 'heal', card: m });
-
-function damageTrainer(b, key, dmg) {
-  b.sides[key].hp = Math.max(0, b.sides[key].hp - dmg);
-  checkOver(b);
-}
+function damageTrainer(b, key, dmg) { b.sides[key].hp = Math.max(0, b.sides[key].hp - dmg); checkOver(b); }
 
 export function finishClash(b, key) {
-  for (const m of onBoard(b, key)) {
-    m.status.rally = false;
-    if (m.status.weak > 0) m.status.weak--;
-  }
+  for (const m of onBoard(b, key)) { m.status.rally = false; if (m.status.weak > 0) m.status.weak--; }
   for (const m of onBoard(b, other(key))) if (m.status.taunt > 0) m.status.taunt--;
   if (b.rule === 'scorch' && !b.over) for (const m of [...onBoard(b, 'P'), ...onBoard(b, 'E')]) {
     if (m.token) continue;
@@ -255,7 +202,6 @@ export function finishClash(b, key) {
   }
   checkOver(b);
 }
-
 function checkOver(b) {
   const p = b.sides.P.hp <= 0, e = b.sides.E.hp <= 0;
   if (b.over || (!p && !e)) return;
@@ -269,8 +215,5 @@ export function battleOutcome(b) {
   const { P, E } = b.sides, mon = (c) => c.kind === 'monster', all = (s) => [...s.hand, ...s.deck, ...s.discard, ...s.slots.filter(Boolean)];
   const lost = all(E).filter((c) => mon(c) && c.owner === 'P' && !c.token).concat(P.discard.filter((c) => c.owner === 'P' && mon(c)));
   const captured = b.winner === 'P' ? P.hand.filter((c) => mon(c) && c.owner === 'E' && (c.tier === 'R' || c.tier === 'SR')) : [];
-  return {
-    winner: b.winner, turns: b.turn, hpLeft: P.hp / P.maxHp, lost: lost.map((c) => c.ref).filter((r) => r != null),
-    captured: captured.map((c) => ({ id: c.sp.id, lv: c.lv })), switches: { ...b.captures },
-  };
+  return { winner: b.winner, turns: b.turn, hpLeft: P.hp / P.maxHp, lost: lost.map((c) => c.ref).filter((r) => r != null), captured: captured.map((c) => ({ id: c.sp.id, lv: c.lv })), switches: { ...b.captures } };
 }
