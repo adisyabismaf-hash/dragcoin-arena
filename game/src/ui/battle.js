@@ -54,7 +54,7 @@ function board(theme) {
 	poly(g, [[318, 414], [962, 414]]); stroke(g, 'rgba(0,0,0,0.7)', 5);
 	ELEMENTS.forEach((e, i) => { const st = ELEMENT_STYLE[e]; flat(g, 640 + (i - 2) * 120, 414, 0.5, () => { circle(g, 0, 0, 26); fill(g, '#0a0810'); stroke(g, rgba(st.color, 0.6), 2); glyph(g, st.glyph, 0, 0, 13, rgba(st.color, 0.85)); }); });
 	for (const side of ['P', 'E']) {
-		POS[side].forEach((_, i) => { const [x, y, s] = cardSpot(side, i); flat(g, x, y, SQ, () => recess(g, CARD_W * s + 8, CARD_H * s + 8)); });
+		for (let i = 0; i < 3; i++) { const [x, y, s] = cardSpot(side, i), [u, v, r] = cardSpot(side, i + 3), m = Math.max(s, r); flat(g, (x + u) / 2, (y + v) / 2, SQ, () => recess(g, CARD_W * m + 8 + Math.abs(x - u), CARD_H * m + 8 + Math.abs(y - v) / SQ)); }
 		for (const [x, y] of MSLOT[side]) flat(g, x, y, MS, () => { recess(g, CARD_W * 0.5 + 8, CARD_H * 0.5 + 8); magicIcon(g, 'halo', 0, 0, 18, 'rgba(122,247,224,0.45)'); });
 	}
 	boards.set(theme, c);
