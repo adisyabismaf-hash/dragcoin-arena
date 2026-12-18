@@ -112,7 +112,8 @@ const STAND = [[250, 640, 1.05, 1], [445, 600, 0.95, 1], [640, 662, 1.3, 1], [83
 function legends(g, mx, dy, k, tag) {
 	const ink = { lw: 4, sc: '#140818' };
 	LEGENDS.forEach((sp, i) => {
-		const [x, y0, s0, face] = STAND[[1, 2, 3, 0, 4][i]], y = y0 + dy, s = s0 * k, lx = x - mx * 14, [label, col, gray] = tag(sp);
+		const [x, y0, s0, face] = STAND[[1, 2, 3, 0, 4][i]], y = y0 + dy, s = s0 * k, lx = x - mx * 14, [label, col, gray] = tag(sp) || [];
+		if (!label) return;
 		glow(g, x, y - 60 * s, 120 * s, '#ffcf6a', gray ? 0.05 : 0.18);
 		drawCreature(g, sp, lx, y, s, { t: clock.t + i, face, gray });
 		text(g, sp.name.toUpperCase(), lx, y + 22, 15, CY, { ...ink, wt: 900, font: SERIF });
@@ -369,7 +370,7 @@ export const bagScene = {
 	draw(g) {
 		const p = app.p, own = new Set(p.cards.map((c) => c.id)), seen = new Set(p.seen), L = { al: 'left', wt: 700, maxW: 336 };
 		room(g, 'HALL', 0.62, 'ENCYCLOPEDIA', own.size + '/' + seen.size, (g) => {
-		legends(g, 0, -380, 0.8, (sp) => (own.has(sp.id) ? ['OWNED', CG] : seen.has(sp.id) ? ['SEEN IN BATTLE', '#ffd98a'] : ['NOT FOUND YET', '#a89cc0', true]));
+		legends(g, 0, -380, 0.8, (sp) => (own.has(sp.id) ? 0 : seen.has(sp.id) ? ['SEEN IN BATTLE', '#ffd98a'] : ['NOT FOUND YET', '#a89cc0', true]));
 		panel(g, 16, 336, 860, 448, 18, 0.85);
 		ELEMENTS.forEach((el, e) => {
 			const y = 404 + e * 76, st = ELEMENT_STYLE[el], list = MONSTERS.filter((m) => m.el === el);
@@ -390,6 +391,7 @@ export const bagScene = {
 		head(g, 'HOW TO GET', 1078, 604, 20);
 		['Beat a monster: it joins your hand.', 'Keep R/SR in hand to the win to keep them.', `Dragon's Hoard summon ${GACHA.single} · x10 ${GACHA.ten}`].forEach((s, i) => text(g, s, 912, 632 + i * 26, 14, CW, L));
 		});
+		legends(g, 0, -380, 0.8, (sp) => own.has(sp.id) && ['OWNED', CG]);
 		button(g, 'TRAINING', 908, 716, 168, 52, () => app.go('training'));
 		button(g, 'MAP', 1086, 716, 162, 52, () => app.go('map'), PR);
 	},

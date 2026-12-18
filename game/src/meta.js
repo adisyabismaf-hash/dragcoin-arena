@@ -3,7 +3,7 @@ import { makeRng } from './core.js';
 
 const MAX_LEVEL = 21, HUBS = ['hall', 'training', 'shop'], RATING_GAIN = { small: 15, trainer: 30, owner: 80, champion: 200 };
 export const DECK_MAX = 12;
-export const capacityAt = (level) => Math.min(50, 10 + 2 * (level - 1));
+export const capacityAt = (level) => Math.min(50, 15 + 2 * (level - 1));
 export const expToNext = (level) => 80 + level * 40;
 export const SELL_PRICE = { R: 15, SR: 60, SSR: 300, L: 1500, magic: 20 };
 
