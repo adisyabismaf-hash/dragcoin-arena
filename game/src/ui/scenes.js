@@ -6,7 +6,7 @@ import { drawArena, drawArenaFront, drawMapLand, drawClouds, drawFinish, godRays
 import { drawCreature } from '../gfx/creature.js';
 import { drawCard, coinEmblem } from '../gfx/cards.js';
 import { burst, ring, confetti, coinShower, banner, flash } from '../gfx/fx.js';
-import { SERIF, SANS, GOLD, TAU, text, panel, bar, glow, grad, rgba, shade, rrect, circle, fill, stroke, star, elementBadge } from '../gfx/paint.js';
+import { SERIF, SANS, GOLD, TAU, canvas, text, panel, bar, glow, grad, rgba, shade, rrect, circle, fill, stroke, star, elementBadge } from '../gfx/paint.js';
 
 export const FOOTER = `${MONSTER_COUNT} MONSTERS · ${ELEMENTS.length} ELEMENTS · ${MAGIC_COUNT} MAGIC CARDS · ${STADIUM_COUNT} STADIUMS · ${LEGENDARY_COUNT} LEGENDARIES`;
 export const HOOK = 'Every monster that falls joins the side that beat it.';
@@ -60,7 +60,12 @@ function topBar(g, title, W) {
 	text(g, String(p.coins), x0 + 402, 35, 24, '#ffe6a0', { al: 'left', font: SERIF });
 	text(g, `♥ ${p.potions} POTIONS   ❖ ${p.passes} PASSES   ★ ${badgeCount(p)}/5 BADGES`, x0 + 500, 34, 18, '#f3e6ff', { al: 'left', wt: 700 });
 }
-const room = (g, theme, a, name) => { drawArena(g, theme, clock.t, 0, 0, 0.1, 1); g.fillStyle = `rgba(10,5,20,${a})`; g.fillRect(0, 0, W, H); topBar(g, name, W); };
+let snapC, snapK;
+const room = (g, theme, a, name, k = '', more) => {
+	const r = g.getTransform().a;
+	if (snapK !== (k += theme + a + r)) { const [c, x] = canvas(W * r, H * r); x.scale(r, r); drawArena(x, theme, 0, 0, 0, 0.1, 1); x.fillStyle = `rgba(10,5,20,${a})`; x.fillRect(0, 0, W, H); more?.(x); snapC = c; snapK = k; }
+	g.drawImage(snapC, 0, 0, W, H); topBar(g, name, W);
+};
 const views = new Map();
 function cardView(c) {
 	const key = `${c.uid}:${c.lv}:${c.acc}:${c.hidden}:${c.fainted}`;
@@ -363,7 +368,7 @@ export const shopScene = {
 export const bagScene = {
 	draw(g) {
 		const p = app.p, own = new Set(p.cards.map((c) => c.id)), seen = new Set(p.seen), L = { al: 'left', wt: 700, maxW: 336 };
-		room(g, 'HALL', 0.62, 'ENCYCLOPEDIA');
+		room(g, 'HALL', 0.62, 'ENCYCLOPEDIA', own.size + '/' + seen.size, (g) => {
 		legends(g, 0, -380, 0.8, (sp) => (own.has(sp.id) ? ['OWNED', CG] : seen.has(sp.id) ? ['SEEN IN BATTLE', '#ffd98a'] : ['NOT FOUND YET', '#a89cc0', true]));
 		panel(g, 16, 336, 860, 448, 18, 0.85);
 		ELEMENTS.forEach((el, e) => {
@@ -384,6 +389,7 @@ export const bagScene = {
 		odds(g, 912, 394, own);
 		head(g, 'HOW TO GET', 1078, 604, 20);
 		['Beat a monster: it joins your hand.', 'Keep R/SR in hand to the win to keep them.', `Dragon's Hoard summon ${GACHA.single} · x10 ${GACHA.ten}`].forEach((s, i) => text(g, s, 912, 632 + i * 26, 14, CW, L));
+		});
 		button(g, 'TRAINING', 908, 716, 168, 52, () => app.go('training'));
 		button(g, 'MAP', 1086, 716, 162, 52, () => app.go('map'), PR);
 	},

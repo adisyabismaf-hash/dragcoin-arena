@@ -17,8 +17,8 @@ export const layer = (w = W + PAD * 2, h = H + PAD) => canvas(w, h);
 const top = (x) => 330 - Math.sqrt(Math.max(0, 1 - ((x - 640) / 900) ** 2)) * 70;
 const rim = (step) => { const p = []; for (let x = -PAD; x <= W + PAD; x += step) p.push([x, top(x)]); return p; };
 
-function ridge(g, rng, base, amp, color, haze, sun) {
-	const f1 = 0.004 + rng.next() * 0.003, f2 = 0.011 + rng.next() * 0.006, p1 = rng.next() * 9, p2 = rng.next() * 9, pts = [];
+function ridge(g, R, base, amp, color, haze, sun) {
+	const f1 = 0.004 + R() * 0.003, f2 = 0.011 + R() * 0.006, p1 = R() * 9, p2 = R() * 9, pts = [];
 	for (let x = -PAD; x <= W + PAD; x += 8) pts.push([x + PAD, base - Math.abs(Math.sin(x * f1 + p1)) * amp - Math.sin(x * f2 + p2) * amp * 0.35]);
 	poly(g, [[0, H + PAD], ...pts, [W + PAD * 2, H + PAD]]);
 	fill(g, grad(g, 0, base - amp, 0, base + 120, [mix(color, haze, 0.35), color]));
@@ -28,17 +28,17 @@ function ridge(g, rng, base, amp, color, haze, sun) {
 }
 
 function paintArena(theme) {
-	const th = THEMES[theme], el = ELEMENT_STYLE[theme] ?? { glyph: 'bolt', light: '#fff1c4' }, rng = makeRng(theme.length * 977), [sx, sy, sun] = th.sun;
+	const th = THEMES[theme], el = ELEMENT_STYLE[theme] ?? { glyph: 'bolt', light: '#fff1c4' }, rng = makeRng(theme.length * 977), R = rng.next, [sx, sy, sun] = th.sun;
 	const [sky, s] = layer(W, H), [far, a] = layer(), [near, b] = layer(), [ring, g] = layer(), [floor, f] = layer();
 	s.fillStyle = grad(s, 0, 0, 0, 470, th.sky);
 	s.fillRect(0, 0, W, H);
-	for (let i = 0; i < 90; i++) { const x = rng.next() * W, y = rng.next() * 220; s.fillStyle = `rgba(255,255,240,${0.15 + rng.next() * 0.5 * (1 - y / 220)})`; s.fillRect(x, y, 1.6, 1.6); }
+	for (let i = 0; i < 90; i++) { const x = R() * W, y = R() * 220; s.fillStyle = `rgba(255,255,240,${0.15 + R() * 0.5 * (1 - y / 220)})`; s.fillRect(x, y, 1.6, 1.6); }
 	glow(s, sx, sy, 330, sun, 0.55);
 	glow(s, sx, sy, 70, '#ffffff', 0.9);
 	godRays(s, sx, sy, sun, 0, 12, 1000, 0.08);
 	if (theme === 'HALL') godRays(s, 640, 150, '#ffd27a', 0, 20, 900, 0.06);
-	ridge(a, rng, 320, 120, th.ridge[0], th.sky[3], sun);
-	ridge(b, rng, 360, 80, th.ridge[1], th.sky[2], sun);
+	ridge(a, R, 320, 120, th.ridge[0], th.sky[3], sun);
+	ridge(b, R, 360, 80, th.ridge[1], th.sky[2], sun);
 	g.translate(PAD, 0);
 	poly(g, [[-PAD, 470], ...rim(10), [W + PAD, 470]]);
 	fill(g, grad(g, 0, 250, 0, 470, [shade(th.wall, 0.25), shade(th.wall, -0.45)]));
@@ -60,7 +60,7 @@ function paintArena(theme) {
 	[[0, shade(th.floor[0], 0.18)], [0.55, th.floor[0]], [1, th.floor[1]]].forEach(([k, c]) => fg.addColorStop(k, c));
 	fill(f, fg);
 	f.clip();
-	for (let i = 0; i < 700; i++) { const x = rng.next() * W, y = 330 + rng.next() * 470; f.fillStyle = rng.chance(0.5) ? 'rgba(255,240,210,0.07)' : 'rgba(20,10,0,0.08)'; f.fillRect(x, y, 2 + rng.next() * 7, 1.5); }
+	for (let i = 0; i < 700; i++) { const x = R() * W, y = 330 + R() * 470; f.fillStyle = rng.chance(0.5) ? 'rgba(255,240,210,0.07)' : 'rgba(20,10,0,0.08)'; f.fillRect(x, y, 2 + R() * 7, 1.5); }
 	for (const [rx, ry] of [[520, 175], [360, 120]]) { f.beginPath(); f.ellipse(640, 470, rx, ry, 0, 0, TAU); stroke(f, rgba(el.light, 0.12), 3); }
 	f.translate(640, 470);
 	f.scale(1, 0.34);
@@ -126,14 +126,14 @@ function motes(g, kind, t, count) {
 }
 
 function grass(g, colors, left) {
-	const rng = makeRng(left ? 11 : 23);
+	const R = makeRng(left ? 11 : 23).next;
 	for (let i = 0; i < 70; i++) {
-		const x = left ? rng.next() * 250 - 20 : W - rng.next() * 250 + 20, h = 40 + rng.next() * 85 * (1 - Math.abs((left ? x : W - x) - 40) / 400), sway = Math.sin(x * 0.04) * h * 0.18;
+		const x = left ? R() * 250 - 20 : W - R() * 250 + 20, h = 40 + R() * 85 * (1 - Math.abs((left ? x : W - x) - 40) / 400), sway = Math.sin(x * 0.04) * h * 0.18;
 		g.beginPath();
 		g.moveTo(x - 3.5, H + 6);
 		g.quadraticCurveTo(x + sway * 0.4, H + 6 - h * 0.6, x + sway, H + 6 - h);
 		g.quadraticCurveTo(x + sway * 0.4 + 2, H + 6 - h * 0.55, x + 3.5, H + 6);
-		fill(g, mix(colors[0], colors[1], rng.next()));
+		fill(g, mix(colors[0], colors[1], R()));
 	}
 }
 
@@ -147,14 +147,14 @@ function torch(g, x, y, t, i) {
 function stands(g, wall, crowd, theme) {
 	poly(g, [[-PAD, 400], ...rim(20).map(([x, y]) => [x, y - 66]), [W + PAD, 400]]);
 	fill(g, shade(wall, -0.5));
-	const rng = makeRng(31), n = (50 + crowd * 230) | 0;
+	const R = makeRng(31).next, n = (50 + crowd * 230) | 0;
 	g.beginPath();
 	for (let i = 0; i < n; i++) {
-		const x = rng.next() * (W + PAD * 2) - PAD, y = top(x) - 6 - ((rng.next() * 3) | 0) * 20 - Math.max(0, Math.sin(i * 1.3)) * 4 * crowd, r = 3.6 + rng.next() * 1.4;
+		const x = R() * (W + PAD * 2) - PAD, y = top(x) - 6 - ((R() * 3) | 0) * 20 - Math.max(0, Math.sin(i * 1.3)) * 4 * crowd, r = 3.6 + R() * 1.4;
 		g.moveTo(x + r, y - 9);
 		g.arc(x, y - 9, r, 0, TAU);
 		g.ellipse(x, y + 3, r * 2, r * 1.7, 0, Math.PI, TAU);
-		if (rng.next() < crowd * 0.18) {
+		if (R() < crowd * 0.18) {
 			const fx = x + 6, fy = y - 26 + Math.sin(i) * 3;
 			g.fillStyle = (ELEMENT_STYLE[theme] ?? ELEMENT_STYLE[EL[i % 5]]).color;
 			g.fillRect(fx, fy, 10, 7);
@@ -208,10 +208,10 @@ let mapLayer = null;
 const RIVER = [[1050, 200], [1010, 300], [962, 400], [985, 520], [1080, 600], [1180, 700], [1240, 810]];
 const nearRiver = (x, y) => RIVER.some(([ax, ay], j) => { const [bx, by] = RIVER[j + 1] ?? [ax, ay]; for (let u = 0; u <= 1; u += 0.25) if (Math.hypot(ax + (bx - ax) * u - x, ay + (by - ay) * u - y) < 32) return true; });
 function paintMap(nodes) {
-	const [c, g] = layer(W, H), rng = makeRng(4242), at = (id) => nodes.find((n) => n.id === id), lake = at('water'), fire = at('fire');
+	const [c, g] = layer(W, H), rng = makeRng(4242), R = rng.next, at = (id) => nodes.find((n) => n.id === id), lake = at('water'), fire = at('fire');
 	g.fillStyle = grad(g, 0, 0, 0, H, ['#3e5a3a', '#2a3e2c']);
 	g.fillRect(0, 0, W, H);
-	for (let i = 0; i < 260; i++) glow(g, rng.next() * W, rng.next() * H, 30 + rng.next() * 90, rng.chance(0.5) ? '#6a8a4a' : '#22361f', 0.18);
+	for (let i = 0; i < 260; i++) glow(g, R() * W, R() * H, 30 + R() * 90, rng.chance(0.5) ? '#6a8a4a' : '#22361f', 0.18);
 	for (const n of nodes) if (n.kind === 'stadium') glow(g, n.x, n.y, 190, mix(ELEMENT_STYLE[n.el].color, '#3e5a3a', 0.35), 0.55);
 	g.lineCap = 'round';
 	for (const [w, col] of [[30, '#2a3e2a'], [20, '#2f86c0'], [7, 'rgba(200,240,255,0.45)']]) { g.beginPath(); smoothPath(g, RIVER, false); stroke(g, col, w); }
@@ -222,7 +222,7 @@ function paintMap(nodes) {
 	poly(g, [[1150, 0], [1150, 96], [1190, 118], [1240, 108], [1280, 122], [1280, 0]]); fill(g, '#5a5048');
 	poly(g, [[1160, 0], [1162, 84], [1200, 100], [1280, 96], [1280, 0]]); fill(g, '#7e7264');
 	g.fillStyle = grad(g, 0, 60, 0, 150, ['#bfe8ff', '#5ab0e0']); g.fillRect(1176, 60, 40, 92);
-	for (let i = 0; i < 8; i++) { g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillRect(1178 + i * 5, 60 + rng.next() * 30, 2, 30 + rng.next() * 50); }
+	for (let i = 0; i < 8; i++) { g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillRect(1178 + i * 5, 60 + R() * 30, 2, 30 + R() * 50); }
 	glow(g, 1196, 152, 44, '#ffffff', 0.85);
 	for (const [x, y, a] of [[1028, 251, 0.74], [968, 447, 0]]) {
 		g.save(); g.translate(x, y); g.rotate(a);
@@ -232,20 +232,20 @@ function paintMap(nodes) {
 		g.restore();
 	}
 	for (let i = 0; i < 14; i++) {
-		const x = fire.x - 60 + rng.next() * 160, y = fire.y + 40 + rng.next() * 140;
+		const x = fire.x - 60 + R() * 160, y = fire.y + 40 + R() * 140;
 		g.beginPath(); g.moveTo(x, y); g.lineTo(x + 14, y + 6); g.lineTo(x + 20, y + 18);
 		stroke(g, 'rgba(255,120,40,0.55)');
 	}
 	for (const [id, dx, dy, n, col] of [['earth', 0, 0, 12, '#8a6a4a'], ['thunder', -20, 40, 7, '#5a4a7a']]) for (let i = 0; i < n; i++) {
-		const x = at(id).x + dx - 120 + rng.next() * 240, y = at(id).y + dy - 90 + rng.next() * 120, s = 18 + rng.next() * 26;
+		const x = at(id).x + dx - 120 + R() * 240, y = at(id).y + dy - 90 + R() * 120, s = 18 + R() * 26;
 		poly(g, [[x - s, y + s * 0.8], [x, y - s], [x + s, y + s * 0.8]]); fill(g, col);
 		poly(g, [[x, y - s], [x + s, y + s * 0.8], [x + s * 0.2, y + s * 0.8]]); fill(g, 'rgba(0,0,0,0.25)');
 		poly(g, [[x - s * 0.3, y - s * 0.4], [x, y - s], [x + s * 0.3, y - s * 0.4]]); fill(g, 'rgba(255,255,255,0.7)');
 	}
 	for (let i = 0; i < 420; i++) {
-		const x = rng.next() * W, y = rng.next() * H;
+		const x = R() * W, y = R() * H;
 		if (nodes.some((n) => Math.hypot(n.x - x, n.y - y) < 60) || nearRiver(x, y) || (x > 990 && y < 120)) continue;
-		const r = 5 + rng.next() * 7, kind = rng.next();
+		const r = 5 + R() * 7, kind = R();
 		g.beginPath();
 		g.ellipse(x + 3, y + 4, r, r * 0.6, 0, 0, TAU);
 		fill(g, 'rgba(0,0,0,0.3)');
@@ -255,7 +255,7 @@ function paintMap(nodes) {
 			continue;
 		}
 		circle(g, x, y, r);
-		fill(g, kind > 0.95 ? mix('#e07a9a', '#ffc0d0', rng.next()) : kind > 0.88 ? mix('#c8842a', '#e8b040', rng.next()) : mix('#2f6a34', '#5a9a4a', rng.next()));
+		fill(g, kind > 0.95 ? mix('#e07a9a', '#ffc0d0', R()) : kind > 0.88 ? mix('#c8842a', '#e8b040', R()) : mix('#2f6a34', '#5a9a4a', R()));
 		circle(g, x - r * 0.3, y - r * 0.35, r * 0.45);
 		fill(g, 'rgba(255,255,220,0.18)');
 	}
