@@ -12,7 +12,7 @@ const head = (g, str, y, size = 28) => text(g, str, 960, y, size, '#ffe7a0', { w
 export const hallScene = {
   draw(g) {
     const p = app.p, final = NODE.hall.final;
-    drawArena(g, 'HALL', clock.t, 0, 0, 0.2);
+    drawArena(g, 'HALL', clock.t, 0, 0, 0.2, 1);
     g.fillStyle = 'rgba(10,5,20,0.45)';
     g.fillRect(0, 0, W, 800);
     topBar(g, 'MAIN HALL', W);

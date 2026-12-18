@@ -308,8 +308,10 @@ export function drawCreature(g, sp, x, y, scale, st = {}) {
   if (st.gray) g.filter = 'grayscale(1) brightness(0.72)';
   if (!st.noShadow) {
     g.save();
-    g.scale(1, 0.24);
-    glow(g, 0, 0, 50 * size, '#000000', 0.6 * k.alpha);
+    g.scale(1, 0.26);
+    glow(g, 10 * size, 0, 62 * size, '#000000', 0.75 * k.alpha);
+    circle(g, 4 * size, 0, 36 * size);
+    fill(g, rgba('#000000', 0.5 * k.alpha));
     g.restore();
   }
   if ((sp.tier === 'L' || sp.tier === 'SSR') && !st.gray) glow(g, 0, -48 * size, 78 * size, sp.tier === 'L' ? '#ffcf4a' : '#b25cff', (0.28 + Math.sin(t * 2) * 0.08) * k.alpha);
@@ -325,6 +327,14 @@ export function drawCreature(g, sp, x, y, scale, st = {}) {
     g.beginPath();
     g.ellipse(10, -108 + Math.sin(t * 2) * 2, 20, 5, 0, 0, TAU);
     stroke(g, rgba('#ffe58a', 0.8), 2.2);
+    // Shiny: four-point glints orbit and twinkle across the body.
+    for (let i = 0; i < 7; i++) {
+      const a = t * 0.7 + i * 0.9, s = 9 * Math.max(0, Math.sin(t * 3.3 + i * 2.1)), x = Math.cos(a) * 46, y = -50 + Math.sin(a * 1.6) * 38;
+      if (!s) continue;
+      g.beginPath();
+      for (let j = 0; j < 8; j++) g.lineTo(x + Math.cos((j * Math.PI) / 4) * (j % 2 ? s * 0.18 : s), y + Math.sin((j * Math.PI) / 4) * (j % 2 ? s * 0.18 : s));
+      fill(g, i % 2 ? '#fff6c8' : '#bfefff');
+    }
     g.restore();
   }
   if (st.flash > 0) {

@@ -67,7 +67,7 @@ function stars(g, x, y, n, k) {
 function victory(g) {
   const { res, foe } = R, t = clock.t, k = t - R.t0, p = app.p, stadium = NODE[foe.nodeId].kind === 'stadium', grow = Math.min(1, k / 1.2);
   const n = Math.min(6, res.newCards.length), big = (c, sc) => ({ wt: 900, font: SERIF, lw: 6, sc });
-  drawArena(g, R.theme, t, 0, 0, 0.6);
+  drawArena(g, R.theme, t, 0, 0, 0.6, 1);
   g.fillStyle = 'rgba(14,6,26,0.45)';
   g.fillRect(0, 0, W, H);
   sunburst(g, 640, 128, '#ffd27a', t);

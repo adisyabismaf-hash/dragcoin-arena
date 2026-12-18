@@ -22,7 +22,7 @@ export const titleScene = {
   enter() { slotsPanel.open = null; },
   draw(g) {
     const t = clock.t, mx = pointer.x > 0 ? (pointer.x / W - 0.5) * 2 : 0, last = latestSlot(), ink = { lw: 4, sc: '#140818' };
-    drawArena(g, 'HALL', t, mx, 0, 0.3);
+    drawArena(g, 'HALL', t, mx, 0, 0.3, 1);
     LEGENDS.forEach((sp, i) => {
       const [x, y, s, face] = STAND[[1, 2, 3, 0, 4][i]], lx = x - mx * 14;
       glow(g, x, y - 60 * s, 120 * s, '#ffcf6a', 0.18);

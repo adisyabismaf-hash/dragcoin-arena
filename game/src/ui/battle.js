@@ -10,19 +10,91 @@ import { STADIUM_RULES, foeDeck } from '../data/world.js';
 import { ABILITIES } from '../data/monsters.js';
 import { deckSpecs, applyBattleResult } from '../meta/progress.js';
 import { GEAR } from '../meta/economy.js';
-import { drawArena, drawArenaFront, W, H } from '../gfx/backdrop.js';
+import { makeRng } from '../core/rng.js';
+import { drawArena, drawArenaFront, layer, W, H } from '../gfx/backdrop.js';
 import { drawCreature } from '../gfx/creature.js';
-import { drawCard, CARD_W } from '../gfx/cards.js';
+import { drawCard, CARD_W, CARD_H } from '../gfx/cards.js';
 import { burst, elementBurst, shatter, ring } from '../gfx/particles.js';
 import { fx, shake, flash, hitStop, pop, banner, shakeOffset } from '../gfx/fx.js';
-import { SERIF, GOLD, TAU, text, panel, bar, rrect, circle, fill, stroke, hexPath, elementBadge, statBadge, magicIcon, rgba } from '../gfx/paint.js';
+import { SERIF, GOLD, TAU, text, panel, bar, rrect, circle, fill, stroke, hexPath, elementBadge, statBadge, magicIcon, rgba, grad, glow, glyph } from '../gfx/paint.js';
 import { button, say } from './widgets.js';
 
+// The table: a carved obsidian slab in the colosseum. Per side six monster slots (front 0-2, back 3-5), each
+// monster standing in front of its card laid in a carved recess, and three magic slots at the back edge where a
+// cast card is set face down, then flips as it activates.
 const POS = {
-  E: [[420, 326], [640, 326], [860, 326], [452, 214], [640, 214], [828, 214]],
-  P: [[396, 470], [640, 470], [884, 470], [372, 588], [640, 588], [908, 588]],
+  E: [[430, 352], [640, 352], [850, 352], [455, 282], [640, 282], [825, 282]],
+  P: [[400, 476], [640, 476], [880, 476], [375, 584], [640, 584], [905, 584]],
 };
-const SCALE = { E: [0.72, 0.72, 0.72, 0.6, 0.6, 0.6], P: [0.88, 0.88, 0.88, 1, 1, 1] };
+const SCALE = { E: [0.62, 0.62, 0.62, 0.52, 0.52, 0.52], P: [0.82, 0.82, 0.82, 0.94, 0.94, 0.94] };
+const MSLOT = { E: [[505, 202], [640, 202], [775, 202]], P: [[480, 642], [640, 642], [800, 642]] };
+const SQ = 0.42, MS = 0.5;
+const flat = (g, x, y, sq, fn) => { g.save(); g.translate(x, y); g.scale(1, sq); fn(); g.restore(); };
+const cardSpot = (side, i) => [POS[side][i][0], POS[side][i][1] - 22 * SCALE[side][i], 0.62 * SCALE[side][i]];
+const recess = (g, w, h) => { rrect(g, -w / 2, -h / 2, w, h, 8); fill(g, 'rgba(0,0,0,0.6)'); stroke(g, 'rgba(0,0,0,0.8)', 3); rrect(g, -w / 2, -h / 2 + 4, w, h, 8); stroke(g, 'rgba(255,240,220,0.16)', 2); };
+const boards = new Map();
+function board(theme) {
+  if (boards.has(theme)) return boards.get(theme);
+  const [c, g] = layer(W, H), el = ELEMENT_STYLE[theme] ?? { light: '#ffe7a0' }, gold = theme === 'HALL', rng = makeRng(77);
+  const slab = (d = 0) => { g.beginPath(); [[372 + d, 176 + d], [908 - d, 176 + d], [1046 - d * 1.3, 668 - d], [234 + d * 1.3, 668 - d]].forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); };
+  g.beginPath();
+  [[234, 668], [1046, 668], [1036, 696], [244, 696]].forEach(([x, y]) => g.lineTo(x, y));
+  fill(g, '#050308');
+  slab();
+  g.shadowColor = '#000';
+  g.shadowBlur = 40;
+  fill(g, grad(g, 0, 176, 0, 668, ['#262033', '#15111e', '#0b0910']));
+  g.shadowBlur = 0;
+  g.save();
+  g.clip();
+  for (let i = 0; i < 1600; i++) { g.fillStyle = rng.chance(0.5) ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.3)'; g.fillRect(234 + rng.next() * 812, 176 + rng.next() * 492, 1 + rng.next() * 3, 1); }
+  for (let i = 0; i < 22; i++) {
+    let x = 234 + rng.next() * 812, y = 176 + rng.next() * 492;
+    g.beginPath();
+    for (let j = 0; j < 7; j++) g.lineTo((x += (rng.next() - 0.5) * 90), (y += (rng.next() - 0.5) * 40));
+    stroke(g, rgba(el.light, 0.04 + rng.next() * 0.06), 1);
+  }
+  glow(g, 640, 220, 520, el.light, 0.1);
+  g.restore();
+  const trim = gold ? '#f6c453' : el.light, k = [[396, 200], [884, 200], [1015, 644], [265, 644]];
+  slab(14);
+  stroke(g, 'rgba(0,0,0,0.75)', 5);
+  slab(16);
+  stroke(g, rgba(trim, gold ? 0.9 : 0.35), gold ? 2.5 : 1.5);
+  slab(34);
+  stroke(g, rgba(trim, 0.16), 1.5);
+  k.forEach((a, e) => {
+    const b = k[(e + 1) % 4], n = (Math.hypot(b[0] - a[0], b[1] - a[1]) / 26) | 0;
+    for (let j = 1; j < n; j++) {
+      const x = a[0] + ((b[0] - a[0]) * j) / n, y = a[1] + ((b[1] - a[1]) * j) / n;
+      g.beginPath();
+      [[x, y - 4], [x + 6, y], [x, y + 4], [x - 6, y]].forEach(([px, py]) => g.lineTo(px, py));
+      fill(g, 'rgba(0,0,0,0.6)');
+      stroke(g, rgba(trim, 0.3), 1);
+    }
+    flat(g, ...a, 0.6, () => { circle(g, 0, 0, 16); fill(g, '#0a0810'); stroke(g, trim, 2); if (el.glyph) glyph(g, el.glyph, 0, 0, 9, trim); });
+  });
+  slab();
+  stroke(g, gold ? '#ffe08a' : '#4a3e60', 2.5);
+  g.beginPath();
+  g.moveTo(236, 669);
+  g.lineTo(1044, 669);
+  stroke(g, rgba(trim, 0.45), 2);
+  g.beginPath();
+  g.moveTo(318, 414);
+  g.lineTo(962, 414);
+  stroke(g, 'rgba(0,0,0,0.7)', 5);
+  Object.keys(ELEMENT_STYLE).forEach((e, i) => {
+    const x = 640 + (i - 2) * 120, st = ELEMENT_STYLE[e];
+    flat(g, x, 414, 0.5, () => { circle(g, 0, 0, 26); fill(g, '#0a0810'); stroke(g, rgba(st.color, 0.6), 2); glyph(g, st.glyph, 0, 0, 13, rgba(st.color, 0.85)); });
+  });
+  for (const side of ['P', 'E']) {
+    POS[side].forEach((_, i) => { const [x, y, s] = cardSpot(side, i); flat(g, x, y, SQ, () => recess(g, CARD_W * s + 8, CARD_H * s + 8)); });
+    for (const [x, y] of MSLOT[side]) flat(g, x, y, MS, () => { recess(g, CARD_W * 0.5 + 8, CARD_H * 0.5 + 8); magicIcon(g, 'halo', 0, 0, 18, 'rgba(122,247,224,0.45)'); });
+  }
+  boards.set(theme, c);
+  return c;
+}
 const PLATE = { P: [160, 700], E: [180, 64] };
 const DECK = { P: [1200, 716], E: [1200, 64] };
 const DRAW_ORDER = [['E', 5], ['E', 3], ['E', 4], ['E', 2], ['E', 0], ['E', 1], ['P', 2], ['P', 0], ['P', 1], ['P', 5], ['P', 3], ['P', 4]];
@@ -52,6 +124,7 @@ export function setup(foe, seed, { player, instant = false } = {}) {
     b, foe, seed, theme: foe.tier === 'champion' ? 'HALL' : foe.el, view: { P: Array(6).fill(null), E: Array(6).fill(null) },
     hp: new WeakMap(), thp: { P: b.sides.P.hp, E: b.sides.E.hp }, plateHit: { P: -9, E: -9 }, arrived: new WeakSet(),
     flights: [], handPos: new Map(), busy: true, selected: null, showcase: null, switchPulse: -9, mx: 0, my: 0,
+    sets: { P: [null, null, null], E: [null, null, null] }, crowd: foe.tier === 'champion' ? 1 : Math.min(1, 0.15 + foe.lv / 20),
   };
   b.sides.E.intent = 'Sizing you up';
   if (instant) for (const k of ['P', 'E']) b.sides[k].hand.forEach((c) => S.arrived.add(c));
@@ -103,10 +176,11 @@ const handFrom = (card, side) => S.handPos.get(card.uid) ?? [640, side === 'P' ?
 
 function flight(card, from, to, o = {}) {
   const s0 = o.s0 ?? 0.6, s1 = o.s1 ?? 0.84, arc = o.arc ?? 70, r1 = to[2] ?? 0;
-  const f = { card, x: from[0], y: from[1], s: s0, rot: 0, faceDown: !!o.faceDown, flip: o.flip ? 0 : null };
+  const f = { card, x: from[0], y: from[1], s: s0, rot: 0, faceDown: !!o.faceDown, flip: o.flip ? 0 : null }, sy0 = o.sy0 ?? 1, sy1 = o.sy1 ?? 1;
   S.flights.push(f);
   return tween(o.dur ?? 0.42, (k) => {
     const sk = Math.sin(k * Math.PI);
+    f.sy = sy0 + (sy1 - sy0) * k;
     f.x = from[0] + (to[0] - from[0]) * k;
     f.y = from[1] + (to[1] - from[1]) * k - sk * arc;
     f.s = s0 + (s1 - s0) * k + (o.spin ? sk * 0.35 : 0);
@@ -157,8 +231,8 @@ const ANIM = {
     await wait(0.15);
   },
   async summon({ card, side, slot }) {
-    const [x, y] = feet(side, slot), s = SCALE[side][slot];
-    if (!card.token) await flight(card, handFrom(card, side), [x, y - 70 * s], { flip: side === 'E', s0: side === 'P' ? 0.84 : 0.56, s1: 0.5, dur: 0.36, arc: 50 });
+    const [x, y] = feet(side, slot), s = SCALE[side][slot], [cx, cy, cs] = cardSpot(side, slot);
+    if (!card.token) await flight(card, handFrom(card, side), [cx, cy], { flip: side === 'E', s0: side === 'P' ? 0.84 : 0.56, s1: cs, sy1: SQ, dur: 0.4, arc: 60 });
     S.view[side][slot] = card;
     S.hp.set(card, card.hp);
     Object.assign(anim(card), { born: clock.t, dx: 0, dy: 0, lean: 0 });
@@ -167,8 +241,17 @@ const ANIM = {
     shake(4);
     await wait(0.22);
   },
+  // Magic is set face down in a magic slot, flips as it activates, then rises to show what it does and burns.
   async cast({ card, side, target }) {
-    await flight(card, handFrom(card, side), [640, 392], { flip: side === 'E', s0: side === 'P' ? 0.84 : 0.56, s1: 1.25, dur: 0.38, arc: 30 });
+    const sets = S.sets[side], i = Math.max(0, sets.indexOf(null)), [mx, my] = MSLOT[side][i], set = { card, flip: null };
+    await flight(card, handFrom(card, side), [mx, my], { faceDown: true, s0: side === 'P' ? 0.84 : 0.56, s1: 0.5, sy1: MS, dur: 0.36, arc: 40 });
+    sets[i] = set;
+    await wait(side === 'E' ? 0.5 : 0.2);
+    ring(mx, my, '#7af7e0', 26);
+    await tween(0.3, (k) => { set.flip = k; });
+    await wait(0.15);
+    sets[i] = null;
+    await flight(card, [mx, my], [640, 392], { s0: 0.5, s1: 1.25, sy0: MS, dur: 0.3, arc: 20 });
     S.showcase = { card, burn: -1 };
     ring(640, 470, '#7af7e0', 40);
     if (target?.slot >= 0) {
@@ -325,19 +408,15 @@ function pick(card) {
   if (instant) say(`Click ${card.name} again to cast it`);
 }
 
-function disc(g, x, y, s, side, lit) {
-  const c = side === 'P' ? '#6fe3ff' : '#ff7a5a';
-  g.save();
-  g.translate(x, y);
-  g.scale(1, 0.3);
-  const gr = g.createRadialGradient(0, 0, 10, 0, 0, 78 * s);
-  gr.addColorStop(0, rgba(c, lit ? 0.55 : 0.16));
-  gr.addColorStop(1, rgba(c, 0));
-  circle(g, 0, 0, 78 * s);
-  fill(g, gr);
-  circle(g, 0, 0, 66 * s);
-  stroke(g, rgba(lit ? '#ffffff' : c, lit ? 0.6 + Math.sin(clock.t * 8) * 0.3 : 0.35), lit ? 6 : 3);
-  g.restore();
+// A slot you can target glows in your colour (red on the rival's side).
+function glowSlot(g, side, i) {
+  const [x, y, s] = cardSpot(side, i);
+  flat(g, x, y, SQ, () => {
+    rrect(g, (-CARD_W * s) / 2 - 4, (-CARD_H * s) / 2 - 4, CARD_W * s + 8, CARD_H * s + 8, 9);
+    g.shadowColor = side === 'P' ? '#6fe3ff' : '#ff7a5a';
+    g.shadowBlur = 26;
+    stroke(g, rgba('#ffffff', 0.6 + Math.sin(clock.t * 8) * 0.3), 5);
+  });
 }
 
 // The Decoy magic card's straw target.
@@ -350,6 +429,7 @@ function monster(g, side, slot, m) {
   const sc = s * (0.6 + 0.4 * ease.back(born));
   g.save();
   g.globalAlpha = born;
+  if (!m.token) { const [cx, cy, cs] = cardSpot(side, slot); flat(g, cx, cy, SQ, () => drawCard(g, m, 0, 0, cs, { t: clock.t })); }
   if (m.token) decoy(g, x + a.dx, y + a.dy, sc);
   else drawCreature(g, m.sp, x + a.dx + recoil, y + a.dy + recoil * 0.3, sc, { t: clock.t, face: side === 'P' ? 1 : -1, lean: a.lean, flash: a.flash, alpha: born });
   g.restore();
@@ -391,7 +471,7 @@ function plate(g, key) {
   if (!P) text(g, s.title, x + 16, y + 48, 14, '#ffb8a0', { al: 'left', wt: 700 });
   const hy = y + (P ? 52 : 60), hp = Math.max(0, S.thp[key]);
   bar(g, x + 16, hy, w - 120, 18, hp / s.maxHp, hp / s.maxHp > 0.35 ? '#ff5a6a' : '#ff2a2a', '#8a1a2a');
-  text(g, 'HP', x + 22, hy + 10, 13, '#fff', L);
+  text(g, 'LIFE', x + 22, hy + 10, 13, '#fff', L);
   text(g, `${hp}/${s.maxHp}`, x + w - 16, hy + 10, 22, '#fff', { al: 'right', wt: 900, font: SERIF, lw: 4 });
   const ey = y + (P ? 114 : 92), r = P ? 11 : 8, x0 = x + (P ? 26 : 76);
   text(g, P ? 'ENERGY BANK' : 'BANK', x + 16, P ? y + 82 : ey, P ? 14 : 13, '#7ff6ff', L);
@@ -526,8 +606,10 @@ function drawBattle(g) {
   const targets = sel ? targetsFor(b, 'P', sel) : [];
   g.save();
   g.translate(...shakeOffset());
-  drawArena(g, S.theme, t, S.mx, S.my, fx.flash * 0.5);
-  for (const [side, slot] of DRAW_ORDER) disc(g, ...feet(side, slot), SCALE[side][slot], side, targets.some((x) => x.side === side && x.slot === slot));
+  drawArena(g, S.theme, t, S.mx, S.my, fx.flash * 0.5, S.crowd, 125);
+  g.drawImage(board(S.theme), 0, 0);
+  for (const tg of targets) if (tg.slot >= 0) glowSlot(g, tg.side, tg.slot);
+  for (const side of ['E', 'P']) S.sets[side].forEach((st, i) => st && flat(g, ...MSLOT[side][i], MS, () => drawCard(g, st.card, 0, 0, 0.5, st.flip == null ? { faceDown: true } : { flip: st.flip, t })));
   if (myTurn) intentArrows(g);
   for (const [side, slot] of DRAW_ORDER) if (S.view[side][slot]) monster(g, side, slot, S.view[side][slot]);
   for (const tg of targets) {
@@ -553,6 +635,6 @@ function drawBattle(g) {
     drawCard(g, S.showcase.card, 640, 392 - k * 30, 1.25 + k * 0.1, { t, glowBoost: 1 - k });
     g.restore();
   }
-  for (const f of S.flights) drawCard(g, f.card, f.x, f.y, f.s, { rot: f.rot, faceDown: f.faceDown, flip: f.flip, t, lift: 0.8 });
+  for (const f of S.flights) flat(g, f.x, f.y, f.sy ?? 1, () => drawCard(g, f.card, 0, 0, f.s, { rot: f.rot, faceDown: f.faceDown, flip: f.flip, t, lift: 0.8 }));
   if (!S.busy) tooltip(g);
 }

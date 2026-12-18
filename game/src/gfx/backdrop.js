@@ -16,8 +16,9 @@ const THEMES = {
   HALL: { sky: ['#08051a', '#21114a', '#6c3c9c', '#ffd27e'], sun: [640, 235, '#fff1c4'], ridge: ['#3e2c60', '#160c2a'], wall: '#24183c', floor: ['#7a6a88', '#2c2238'], mote: 'spark', grass: ['#283a28', '#5c704c'] },
 };
 
-const layers = new Map();
-const layer = (w = W + PAD * 2, h = H + PAD) => { const c = Object.assign(document.createElement('canvas'), { width: w, height: h }); return [c, c.getContext('2d')]; };
+const layers = new Map(), EL = Object.keys(ELEMENT_STYLE);
+export const layer = (w = W + PAD * 2, h = H + PAD) => { const c = Object.assign(document.createElement('canvas'), { width: w, height: h }); return [c, c.getContext('2d')]; };
+const top = (x) => 330 - Math.sqrt(Math.max(0, 1 - ((x - 640) / 900) ** 2)) * 70;
 
 function ridge(g, rng, base, amp, color, haze, sun) {
   const f1 = 0.004 + rng.next() * 0.003, f2 = 0.011 + rng.next() * 0.006, p1 = rng.next() * 9, p2 = rng.next() * 9, pts = [];
@@ -50,7 +51,6 @@ function paintArena(theme) {
   ridge(b, rng, 360, 80, th.ridge[1], th.sky[2], sun);
   const [ring, g] = layer();
   g.translate(PAD, 0);
-  const top = (x) => 330 - Math.sqrt(Math.max(0, 1 - ((x - 640) / 900) ** 2)) * 70;
   g.beginPath();
   g.moveTo(-PAD, 470);
   for (let x = -PAD; x <= W + PAD; x += 10) g.lineTo(x, top(x));
@@ -69,15 +69,6 @@ function paintArena(theme) {
   g.beginPath();
   for (let x = -PAD; x <= W + PAD; x += 10) g.lineTo(x, top(x));
   stroke(g, rgba(sun, 0.55), 4);
-  for (let i = 0; i < 6; i++) {
-    const x = 110 + i * 212, y = top(x) + 4;
-    g.beginPath();
-    [[x - 17, y], [x + 17, y], [x + 17, y + 64], [x, y + 54], [x - 17, y + 64]].forEach(([px, py]) => g.lineTo(px, py));
-    g.closePath();
-    fill(g, shade(el.color, -0.15));
-    stroke(g, 'rgba(20,10,30,0.8)');
-    glyph(g, el.glyph, x, y + 26, 10, rgba(el.light, 0.9));
-  }
   const [floor, f] = layer();
   f.translate(PAD, 0);
   f.save();
@@ -199,17 +190,68 @@ function torch(g, x, y, t, i) {
   glyph(g, 'flame', x, y - 7, 5 * f, '#ffe68a');
 }
 
-export function drawArena(g, theme, t, mx = 0, my = 0, flash = 0) {
+// The stands: three tiers of silhouettes above the wall; crowd 0..1 fills them and gets them waving flags.
+function stands(g, t, wall, crowd, theme) {
+  g.beginPath();
+  g.moveTo(-PAD, 400);
+  for (let x = -PAD; x <= W + PAD; x += 20) g.lineTo(x, top(x) - 66);
+  g.lineTo(W + PAD, 400);
+  fill(g, shade(wall, -0.5));
+  const rng = makeRng(31), n = (50 + crowd * 230) | 0, ink = shade(wall, -0.78);
+  g.beginPath();
+  for (let i = 0; i < n; i++) {
+    const x = rng.next() * (W + PAD * 2) - PAD, y = top(x) - 6 - ((rng.next() * 3) | 0) * 20 - Math.max(0, Math.sin(t * 5 + i * 1.3)) * 4 * crowd, r = 3.6 + rng.next() * 1.4;
+    g.moveTo(x + r, y - 9);
+    g.arc(x, y - 9, r, 0, TAU);
+    g.ellipse(x, y + 3, r * 2, r * 1.7, 0, Math.PI, TAU);
+    if (rng.next() < crowd * 0.18) {
+      const f = EL[i % 5], fx = x + 6, fy = y - 26 + Math.sin(t * 6 + i) * 3;
+      g.save();
+      g.fillStyle = ELEMENT_STYLE[theme] ? ELEMENT_STYLE[theme].color : ELEMENT_STYLE[f].color;
+      g.fillRect(fx, fy, 10, 7);
+      g.fillRect(fx - 1, fy, 1.5, 22);
+      g.restore();
+    }
+  }
+  fill(g, ink);
+}
+
+// Hanging element banners that sway: the stadium's element, or all five (gold-trimmed) in the Main Hall.
+function banners(g, t, theme) {
+  for (let i = 0; i < 6; i++) {
+    const x = 110 + i * 212, y = top(x) + 4, st = ELEMENT_STYLE[ELEMENT_STYLE[theme] ? theme : EL[i % 5]], sw = (u) => Math.sin(t * 1.7 + i + u * 2) * u * 6;
+    g.beginPath();
+    [[x - 18, y], [x + 18, y], [x + 18 + sw(0.5), y + 40], [x + 18 + sw(1), y + 76], [x + sw(0.85), y + 62], [x - 18 + sw(1), y + 76], [x - 18 + sw(0.5), y + 40]].forEach(([px, py]) => g.lineTo(px, py));
+    fill(g, grad(g, 0, y, 0, y + 76, [shade(st.color, 0.1), st.deep]));
+    stroke(g, theme === 'HALL' ? '#f6c453' : 'rgba(20,10,30,0.8)', theme === 'HALL' ? 2.5 : 1);
+    g.fillStyle = '#d8a83a';
+    g.fillRect(x - 22, y - 3, 44, 5);
+    glyph(g, st.glyph, x + sw(0.4), y + 30, 11, st.light);
+  }
+}
+
+export function drawArena(g, theme, t, mx = 0, my = 0, flash = 0, crowd = 0.5, lift = 0) {
   if (!layers.has(theme)) layers.set(theme, paintArena(theme));
-  const L = layers.get(theme), [sx, sy, sun] = L.th.sun;
+  const L = layers.get(theme), th = L.th, [sx, sy, sun] = th.sun;
+  g.fillStyle = th.floor[1];
+  g.fillRect(0, 0, W, H);
+  g.save();
+  g.translate(0, -lift);
   g.drawImage(L.sky, 0, 0);
   godRays(g, sx, sy, sun, t, 12, 1000, 0.075 + flash * 0.1);
+  if (theme === 'HALL') godRays(g, 640, 150, '#ffd27a', -t, 20, 900, 0.06);
   g.drawImage(L.far, -PAD - mx * 8, -my * 4);
   clouds(g, t, 190, sun, 9, 0.16, 7);
   g.drawImage(L.near, -PAD - mx * 14, -my * 6);
-  g.drawImage(L.ring, -PAD - mx * 20, -my * 8);
-  for (let i = 0; i < 6; i++) torch(g, 110 + i * 212 - mx * 20, 400 - Math.sqrt(Math.max(0, 1 - ((110 + i * 212 - 640) / 900) ** 2)) * 70, t, i);
+  g.save();
+  g.translate(-mx * 20, -my * 8);
+  stands(g, t, th.wall, crowd, theme);
+  g.drawImage(L.ring, -PAD, 0);
+  banners(g, t, theme);
+  for (let i = 0; i < 5; i++) torch(g, 216 + i * 212, top(216 + i * 212) + 70, t, i);
+  g.restore();
   g.drawImage(L.floor, -PAD - mx * 28, -my * 10);
+  g.restore();
   const strike = theme === 'THUNDER' ? clamp((Math.sin(t * 0.9) - 0.985) * 60, 0, 0.35) : 0;
   g.save();
   g.fillStyle = `rgba(230,210,255,${strike})`;

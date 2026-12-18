@@ -25,7 +25,8 @@ function plaque(g) {
 }
 
 const SHOTS = {
-  // A Fire Stadium battle: both hands, banked energy, shield and weakness in play, and a capture in flight.
+  // A Fire Stadium battle: both hands, banked energy, a Legendary on the table, the rival's magic set face down,
+  // shield and weakness in play, and a capture in flight.
   async cover(seed, advance) {
     app.p = newProfile(seed);
     setup(foeOf(NODE.fire), seed, { player: { name: 'You', deck: specs(['Kelpling', 'Ripplet', 'Coralynx', 'Frothfin', 'Shellbit', 'Dewdrake', 'Mistmole', 'Brinekit', 'Pearlguard', 'Galecrest', 'Ironbark', 'Joltjay'], 14) }, instant: true });
@@ -34,12 +35,13 @@ const SHOTS = {
     b.active = 'P';
     b.turn = 9;
     victim.hp = 9;
-    [mon('Glaciereel', 16, 'P'), striker, mon('Bouldrake', 15, 'P'), mon('Arclion', 15, 'P')].forEach((m, i) => place('P', i, m));
+    [mon('Glaciereel', 16, 'P'), striker, mon('Bouldrake', 15, 'P'), mon('Arclion', 15, 'P'), mon('Thalassor', 16, 'P')].forEach((m, i) => place('P', i, m));
     [mon('Cinderhorn', 18, 'E', 'scorch'), victim, ...['Searwing', 'Pyrewyrm', 'Volcanape'].map((n) => mon(n, 18, 'E', 'scorch'))].forEach((m, i) => place('E', i, m));
     P.slots[0].status.shield = true;
     E.slots[0].status.weak = 2;
     P.slots[3].hp -= 6;
-    P.hand = [mon('Thalassor', 16, 'P'), mon('Rainwraith', 15, 'P'), makeMagic('freeze', 'P'), mon('Tidepup', 14, 'P'), makeMagic('rally', 'P'), mon('Puddlop', 14, 'P')];
+    P.hand = [mon('Rainwraith', 15, 'P'), mon('Ironbark', 14, 'P'), makeMagic('freeze', 'P'), mon('Tidepup', 14, 'P'), makeMagic('rally', 'P'), mon('Joltjay', 14, 'P')];
+    S.sets.E[1] = { card: makeMagic('mirror', 'E'), flip: null };
     E.hand = E.hand.slice(0, 5);
     for (const c of [...P.hand, ...E.hand]) S.arrived.add(c);
     P.energy = 7;
