@@ -1,7 +1,4 @@
-// The battle table: the rival's hand face down at the top, yours face up at the bottom, six slots a side, and
-// the HUD (HP, banked energy, element cycle, piles, rival intent, active magic, log, side-switch counter).
-// Rules live in rules/battle.js; this scene plays the events they emit one at a time: cards slide and flip,
-// monsters wind up and lunge, hits stop time, and a monster that falls shatters and crosses to the side that beat it.
+// The battle table and HUD. It animates, one at a time, the events that rules/battle.js emits.
 import { app } from '../app.js';
 import { clock, tween, wait, ease } from '../core/tween.js';
 import { zone, over, pointer, took } from '../core/input.js';
@@ -45,7 +42,6 @@ function bodyOf(card) {
   return null;
 }
 
-// Builds the scene state for a battle; shots.js stages its screenshots through it too.
 export function setup(foe, seed, { player, instant = false } = {}) {
   const b = createBattle({
     seed, rule: foe.rule,
@@ -105,8 +101,6 @@ function handSlots(key) {
 const handTarget = (key, card) => { const h = handSlots(key).find((x) => x.card === card); return h ? [h.x, h.y, h.rot] : [640, key === 'P' ? 736 : 44, 0]; };
 const handFrom = (card, side) => S.handPos.get(card.uid) ?? [640, side === 'P' ? 736 : 34];
 
-// A card in motion along an arc: it scales, may spin, and turns over on the way when o.flip is set.
-// faceDown is how it lands.
 function flight(card, from, to, o = {}) {
   const s0 = o.s0 ?? 0.6, s1 = o.s1 ?? 0.84, arc = o.arc ?? 70, r1 = to[2] ?? 0;
   const f = { card, x: from[0], y: from[1], s: s0, rot: 0, faceDown: !!o.faceDown, flip: o.flip ? 0 : null };
@@ -199,7 +193,6 @@ const ANIM = {
     if (at) { elementBurst(ev.to, ...at, 26); pop(`NOW ${ev.to}`, at[0], at[1] - 30, { color: ELEMENT_STYLE[ev.to].light, size: 30 }); }
     await wait(0.35);
   },
-  // Melee: wind up, lunge most of the way, hit (hit-stop, shake, burst, damage pop), spring back.
   async strike(ev) {
     const to = ev.to ? bodyOf(ev.to) : ev.trainer ? PLATE[ev.trainer] : null, from = ev.from && !ev.thorns ? bodyOf(ev.from) : null;
     if (!to) return;
@@ -220,7 +213,7 @@ const ANIM = {
     if (at) { pop('FROZEN', ...at, { color: '#bfefff', size: 32 }); burst('star', ...at, 12, { color: '#dff8ff', speed: 140, size: 8 }); }
     await wait(0.4);
   },
-  // The hook: the fallen monster shatters, and if it switches sides its card flies to the winner's hand.
+  // The hook: the fallen monster shatters and its card flies to the winner's hand.
   async ko(ev) {
     const { card, side, slot } = ev, [x, y] = feet(side, slot), s = SCALE[side][slot];
     const st = card.el ? ELEMENT_STYLE[card.el] : { color: '#c8a878', light: '#f0dcb8', deep: '#6a4a2a' };
@@ -292,7 +285,7 @@ async function clash(key) {
   await playEvents();
 }
 
-// END TURN: your monsters attack, the rival draws and plays card by card, its monsters attack, your turn again.
+// END TURN: your clash, the rival's turn card by card, its clash, then yours again.
 async function endTurn() {
   const b = S.b;
   if (S.busy || b.active !== 'P' || b.over) return;
@@ -332,8 +325,6 @@ function pick(card) {
   if (instant) say(`Click ${card.name} again to cast it`);
 }
 
-// ---- drawing ----
-
 function disc(g, x, y, s, side, lit) {
   const c = side === 'P' ? '#6fe3ff' : '#ff7a5a';
   g.save();
@@ -349,21 +340,8 @@ function disc(g, x, y, s, side, lit) {
   g.restore();
 }
 
-// The Decoy Dummy magic card leaves this straw target on the board.
-function decoy(g, x, y, s) {
-  g.save();
-  g.translate(x, y);
-  g.scale(s, s);
-  g.fillStyle = '#6a4424';
-  g.fillRect(-4, -70, 8, 70);
-  g.fillRect(-26, -58, 52, 7);
-  g.beginPath();
-  g.ellipse(0, -44, 20, 26, 0, 0, TAU);
-  fill(g, '#c9a46a');
-  stroke(g, '#2a1608');
-  for (const r of [14, 7]) { circle(g, 0, -44, r); stroke(g, '#b02a1a', 3); }
-  g.restore();
-}
+// The Decoy magic card's straw target.
+const decoy = (g, x, y, s) => magicIcon(g, 'dummy', x, y - 44 * s, 40 * s, '#d8b070');
 
 function monster(g, side, slot, m) {
   const [x, y] = feet(side, slot), s = SCALE[side][slot], a = anim(m);
@@ -402,7 +380,6 @@ function monster(g, side, slot, m) {
   if (m.sick && side === 'P' && !m.token) text(g, 'zZ', x + 40 * s, y - 96 * s, 15, '#cfd8ff', { lw: 3 });
 }
 
-// Trainer plate: name, HP bar and the energy bank (10 pips; +3 a turn, the rest is kept).
 function plate(g, key) {
   const s = S.b.sides[key], P = key === 'P', L = { al: 'left', wt: 900 };
   const [x, y, w, h] = P ? [14, 628, 300, 160] : [14, 10, 338, 110];
@@ -464,7 +441,7 @@ function hands(g) {
   if (h && S.arrived.has(h.card) && S.selected !== h.card) drawCard(g, h.card, h.x, h.y - 96, 1.12, opts(h, 1));
 }
 
-// Dashed red arrows: where each rival monster will strike when you end your turn, and for how much.
+// Dashed arrows: where each rival monster will strike next, and for how much.
 function intentArrows(g) {
   g.save();
   g.setLineDash([8, 7]);
@@ -503,7 +480,6 @@ function sidePanels(g) {
     magicIcon(g, STATUS[k][0], 38, y + 24 + i * 26, 9, mine ? '#9ff6ff' : '#ffb0a0');
     text(g, label, 56, y + 25 + i * 26, 14, mine ? '#dff8ff' : '#ffd8d0', { al: 'left', wt: 700, maxW: 220 });
   });
-  // The element cycle: each element beats the next one round the ring (+15% dealt; the reverse is -15%).
   const cx = 1140, cy = 230, at = (i) => [cx + Math.cos(-Math.PI / 2 + (i * TAU) / 5) * 58, cy + Math.sin(-Math.PI / 2 + (i * TAU) / 5) * 58];
   panel(g, cx - 126, 130, 252, 176, 14, 0.62);
   text(g, 'ELEMENT CYCLE', cx, 150, 14, GOLD, { wt: 900 });
@@ -545,7 +521,7 @@ function tooltip(g) {
   });
 }
 
-export function drawBattle(g) {
+function drawBattle(g) {
   const b = S.b, t = clock.t, sel = S.selected, myTurn = b.active === 'P' && !S.busy && !b.over;
   const targets = sel ? targetsFor(b, 'P', sel) : [];
   g.save();

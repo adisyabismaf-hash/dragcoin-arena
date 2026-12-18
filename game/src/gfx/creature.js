@@ -1,7 +1,5 @@
-// Monster rigs built from Bezier parts (body, head, legs, tail, wings), each with a gradient, a dark outline,
-// a rim light in its element's colour and a gloss highlight. They breathe and blink, wind up, lunge, recoil and
-// flash white when hit, and wear their element: flame tips, falling drops, leaves, rock plates, sparks.
-// Six body plans and per-monster looks give each of the 100 its own silhouette.
+// Monster rigs: six body plans built from spline parts with gradient fill, element-coloured rim light, outline and
+// gloss. They breathe, blink, wind up, lunge, recoil, flash white when hit and wear their element on the body.
 import { ELEMENT_STYLE } from '../data/elements.js';
 import { TAU, shade, mix, rgba, smoothPath, glow, glyph, grad, circle, fill, stroke } from './paint.js';
 
@@ -16,7 +14,6 @@ const ell = (cx, cy, rx, ry, n = 10, wob = 0, ph = 0) => Array.from({ length: n 
   return [cx + Math.cos(a) * rx * w, cy + Math.sin(a) * ry * w];
 });
 
-// n points along a Catmull-Rom spline through the control points.
 function along(ctrl, n) {
   const m = ctrl.length;
   return Array.from({ length: n }, (_, i) => {
@@ -27,7 +24,6 @@ function along(ctrl, n) {
   });
 }
 
-// The outline of a limb or tail drawn along a centreline, radius r(u) from u = 0 to 1.
 function tube(pts, r) {
   const left = [], right = [], n = pts.length - 1;
   pts.forEach((p, i) => {
@@ -39,13 +35,13 @@ function tube(pts, r) {
   return [...left, ...right];
 }
 
-// One body part: gradient fill, a rim light (stroke clipped inside, offset away from the light), dark outline.
-function part(g, k, pts, color, y0, y1, o = {}) {
-  const path = () => { g.beginPath(); smoothPath(g, pts); };
+// One body part: top-lit gradient, rim light (offset stroke clipped inside) and outline.
+function part(g, k, pts, color, o = {}) {
+  const ys = pts.map((p) => p[1]), path = () => { g.beginPath(); smoothPath(g, pts); };
   path();
   if (k.white) return fill(g, `rgba(255,255,255,${k.white})`);
   g.globalAlpha = k.alpha * (o.alpha ?? 1);
-  fill(g, grad(g, 0, y0, 0, y1, [shade(color, 0.32), color, shade(color, -0.52)]));
+  fill(g, grad(g, 0, Math.min(...ys), 0, Math.max(...ys), [shade(color, 0.32), color, shade(color, -0.52)]));
   if (o.rim !== false) {
     g.save();
     g.clip();
@@ -104,18 +100,17 @@ function eye(g, k, x, y, r, slit) {
 function horns(g, k, x, y, count, len = 16) {
   for (let i = 0; i < count; i++) {
     const ox = x - i * 6, oy = y + i * 2;
-    part(g, k, tube(along([[ox, oy], [ox - len * 0.35, oy - len * 0.7], [ox - len, oy - len * 0.95]], 6), (u) => 3.6 * (1 - u) + 0.4), HORN[k.sp.el], oy - len, oy, NO_RIM);
+    part(g, k, tube(along([[ox, oy], [ox - len * 0.35, oy - len * 0.7], [ox - len, oy - len * 0.95]], 6), (u) => 3.6 * (1 - u) + 0.4), HORN[k.sp.el], NO_RIM);
   }
 }
 
 function spikes(g, k, from, to, count, h = 9) {
   for (let i = 0; i < count; i++) {
     const u = (i + 0.5) / count, x = from[0] + (to[0] - from[0]) * u, y = from[1] + (to[1] - from[1]) * u;
-    part(g, k, [[x - 5, y + 2], [x - 1, y - h], [x + 4, y + 2]], k.accent, y - h, y + 2, NO_RIM);
+    part(g, k, [[x - 5, y + 2], [x - 1, y - h], [x + 4, y + 2]], k.accent, NO_RIM);
   }
 }
 
-// The element worn on top of the body: a flame tip, a falling drop, a leaf, a rock plate or a crackling spark.
 function elementMark(g, k, x, y, s) {
   if (k.white) return;
   const t = k.t, id = k.sp.id;
@@ -144,16 +139,16 @@ function elementMark(g, k, x, y, s) {
       g.save();
       g.translate(x, y);
       g.rotate(Math.sin(t * 2.4 + id) * 0.35);
-      part(g, k, [[0, 0], [s * 0.5, -s * 0.5], [0, -s * 1.3], [-s * 0.5, -s * 0.5]], '#9cf26a', -s, 0, NO_RIM);
+      part(g, k, [[0, 0], [s * 0.5, -s * 0.5], [0, -s * 1.3], [-s * 0.5, -s * 0.5]], '#9cf26a', NO_RIM);
       return g.restore();
     default:
-      part(g, k, [[x - s * 0.6, y], [x - s * 0.3, y - s * 0.9], [x + s * 0.4, y - s * 1.1], [x + s * 0.7, y - s * 0.1]], '#8a6a4a', y - s, y, NO_RIM);
+      part(g, k, [[x - s * 0.6, y], [x - s * 0.3, y - s * 0.9], [x + s * 0.4, y - s * 1.1], [x + s * 0.7, y - s * 0.1]], '#8a6a4a', NO_RIM);
   }
 }
 
 function legPair(g, k, hip, foot, color, r = 6.5) {
-  part(g, k, tube(along([hip, [(hip[0] + foot[0]) / 2 + 3, (hip[1] + foot[1]) / 2], foot], 6), (u) => r * (1 - u * 0.3)), color, hip[1], foot[1]);
-  part(g, k, ell(foot[0] + 3, foot[1] - 2, r * 1.15, r * 0.55, 8), shade(color, -0.1), foot[1] - 6, foot[1]);
+  part(g, k, tube(along([hip, [(hip[0] + foot[0]) / 2 + 3, (hip[1] + foot[1]) / 2], foot], 6), (u) => r * (1 - u * 0.3)), color);
+  part(g, k, ell(foot[0] + 3, foot[1] - 2, r * 1.15, r * 0.55, 8), shade(color, -0.1));
 }
 
 function wing(g, k, [sx, sy], flap, len = 1) {
@@ -161,7 +156,7 @@ function wing(g, k, [sx, sy], flap, len = 1) {
   g.translate(sx, sy);
   g.rotate(-0.2 + flap);
   g.scale(len, len);
-  part(g, k, [[0, 0], [-6, -38], [-36, -50], [-30, -32], [-44, -30], [-30, -16], [-36, -6], [-14, -4]], mix(k.body, k.el.light, 0.25), -50, 0, { alpha: 0.95 });
+  part(g, k, [[0, 0], [-6, -38], [-36, -50], [-30, -32], [-44, -30], [-30, -16], [-36, -6], [-14, -4]], mix(k.body, k.el.light, 0.25), { alpha: 0.95 });
   g.restore();
 }
 
@@ -171,28 +166,27 @@ function featherFan(g, k, [sx, sy], flap, count, len, color) {
   g.rotate(flap);
   for (let i = count - 1; i >= 0; i--) {
     const a = -2.2 + i * 0.32, tx = Math.cos(a) * len, ty = Math.sin(a) * len * 0.8;
-    part(g, k, [[0, 0], [tx * 0.55 - 5, ty * 0.55 - 4], [tx, ty], [tx * 0.55 + 5, ty * 0.55 + 4]], shade(color, -i * 0.06), -len, 0);
+    part(g, k, [[0, 0], [tx * 0.55 - 5, ty * 0.55 - 4], [tx, ty], [tx * 0.55 + 5, ty * 0.55 + 4]], shade(color, -i * 0.06));
   }
   g.restore();
 }
 
-// Body plans, drawn back to front in a 100-unit-tall frame with the feet at y = 0, facing right.
+// Body plans, back to front, 100 units tall, feet at y = 0, facing right.
 const PLANS = {
   drake(g, k) {
-    const sw = Math.sin(k.t * 2.1) * 6;
-    const tail = along([[-24, -34], [-50, -30 + sw * 0.4], [-70, -42 + sw], [-82, -62 + sw]], 10);
-    part(g, k, tube(tail, (u) => 10 * (1 - u) + 1.8), k.body, -70, -20);
+    const sw = Math.sin(k.t * 2.1) * 6, tail = along([[-24, -34], [-50, -30 + sw * 0.4], [-70, -42 + sw], [-82, -62 + sw]], 10);
+    part(g, k, tube(tail, (u) => 10 * (1 - u) + 1.8), k.body);
     elementMark(g, k, tail[9][0], tail[9][1], 8);
     legPair(g, k, [-20, -26], [-24, -1], k.dark);
     legPair(g, k, [14, -28], [18, -1], k.dark);
     if (k.wings) wing(g, k, [0, -48], Math.sin(k.t * 3) * 0.18, 1.05);
-    part(g, k, ell(-4, -35, 31, 19, 12), k.body, -54, -16);
-    part(g, k, ell(0, -26, 20, 8, 10), k.belly, -34, -18, NO_RIM);
+    part(g, k, ell(-4, -35, 31, 19, 12), k.body);
+    part(g, k, ell(0, -26, 20, 8, 10), k.belly, NO_RIM);
     spikes(g, k, [-24, -50], [8, -54], k.look.spikes + 1);
     legPair(g, k, [-16, -24], [-12, 0], k.body, 7);
     legPair(g, k, [18, -26], [24, 0], k.body, 7);
-    part(g, k, tube(along([[10, -40], [22, -56], [30, -68]], 6), (u) => 11 - u * 3), k.body, -70, -36);
-    part(g, k, [[22, -74], [28, -86], [42, -88], [53, -82], [62, -73], [59, -65], [46, -62], [30, -63]], k.body, -88, -60);
+    part(g, k, tube(along([[10, -40], [22, -56], [30, -68]], 6), (u) => 11 - u * 3), k.body);
+    part(g, k, [[22, -74], [28, -86], [42, -88], [53, -82], [62, -73], [59, -65], [46, -62], [30, -63]], k.body);
     horns(g, k, 33, -84, k.horns);
     gloss(g, k, 36, -81, 10, 5);
     gloss(g, k, -12, -46, 18, 7, 0.35);
@@ -204,9 +198,9 @@ const PLANS = {
     const r = (u) => (u < 0.5 ? 2 + u * 20 : 12 - (u - 0.5) * 6);
     if (k.sp.el !== 'EARTH') {
       const fin = spine.slice(12, 20);
-      part(g, k, [...fin.map(([x, y]) => [x - 12, y]), ...fin.reverse().map(([x, y], i) => [x - 22 - Math.sin(i + k.t * 3) * 3, y + 2])], k.accent, -70, -20, { alpha: 0.85, rim: false });
+      part(g, k, [...fin.map(([x, y]) => [x - 12, y]), ...fin.reverse().map(([x, y], i) => [x - 22 - Math.sin(i + k.t * 3) * 3, y + 2])], k.accent, { alpha: 0.85, rim: false });
     }
-    part(g, k, tube(spine, r), k.body, -80, 0);
+    part(g, k, tube(spine, r), k.body);
     if (!k.white) for (let i = 3; i < 19; i += 2) {
       const [x, y] = spine[i], w = r(i / 21);
       g.beginPath();
@@ -215,7 +209,7 @@ const PLANS = {
     }
     elementMark(g, k, spine[0][0], spine[0][1] - 2, 6);
     const [hx, hy] = spine[21];
-    part(g, k, [[hx - 10, hy - 2], [hx - 6, hy - 13], [hx + 8, hy - 15], [hx + 22, hy - 8], [hx + 27, hy + 1], [hx + 17, hy + 5], [hx, hy + 6]], k.body, hy - 15, hy + 6);
+    part(g, k, [[hx - 10, hy - 2], [hx - 6, hy - 13], [hx + 8, hy - 15], [hx + 22, hy - 8], [hx + 27, hy + 1], [hx + 17, hy + 5], [hx, hy + 6]], k.body);
     horns(g, k, hx + 2, hy - 10, Math.min(k.horns, 2), 13);
     gloss(g, k, hx + 6, hy - 8, 9, 4);
     eye(g, k, hx + 12, hy - 4, 4);
@@ -226,11 +220,11 @@ const PLANS = {
     legPair(g, k, [7, -24], [8, -1], '#e0a040', 2.6);
     featherFan(g, k, [-22, -36], Math.sin(k.t * 2) * 0.08 + 0.15, 4, 30, k.dark);
     featherFan(g, k, [-2, -50], flap - 0.25, 4, 36, shade(k.body, -0.2));
-    part(g, k, ell(-3, -40, 23, 19, 12), k.body, -60, -20);
-    part(g, k, ell(2, -34, 14, 11, 10), k.belly, -45, -22, NO_RIM);
-    part(g, k, ell(15, -62, 13, 12, 10), k.body, -76, -50);
-    part(g, k, [[24, -66], [42, -62], [25, -56]], '#ffc64a', -66, -56, NO_RIM);
-    for (let i = 0; i < 2 + (k.horns > 1); i++) part(g, k, [[8 + i * 3, -70], [-4 + i * 5, -86 - i * 3], [14 + i * 3, -73]], k.accent, -88, -70, NO_RIM);
+    part(g, k, ell(-3, -40, 23, 19, 12), k.body);
+    part(g, k, ell(2, -34, 14, 11, 10), k.belly, NO_RIM);
+    part(g, k, ell(15, -62, 13, 12, 10), k.body);
+    part(g, k, [[24, -66], [42, -62], [25, -56]], '#ffc64a', NO_RIM);
+    for (let i = 0; i < 2 + (k.horns > 1); i++) part(g, k, [[8 + i * 3, -70], [-4 + i * 5, -86 - i * 3], [14 + i * 3, -73]], k.accent, NO_RIM);
     gloss(g, k, 10, -68, 8, 4);
     eye(g, k, 19, -65, 3.8);
     featherFan(g, k, [-6, -46], flap, 4, 34, mix(k.body, k.el.light, 0.2));
@@ -238,7 +232,7 @@ const PLANS = {
   },
   blob(g, k) {
     const sq = Math.sin(k.t * 3.1 + k.sp.id) * 0.04, n = k.look.eyes;
-    part(g, k, ell(0, -28, 32 * (1 + sq), 28 * (1 - sq), 14, 0.04, k.t * 2.5).map(([x, y]) => [x, Math.min(y, -1)]), k.body, -58, 0);
+    part(g, k, ell(0, -28, 32 * (1 + sq), 28 * (1 - sq), 14, 0.04, k.t * 2.5).map(([x, y]) => [x, Math.min(y, -1)]), k.body);
     gloss(g, k, -12, -42, 14, 8, 0.7);
     gloss(g, k, 14, -16, 8, 4, 0.25);
     for (let i = 0; i < n; i++) eye(g, k, -8 + i * (22 / Math.max(1, n - 1)) - (n === 3 ? 2 : 0), -32 - (n === 3 && i === 1 ? 7 : 0), n === 3 ? 4 : 5.2);
@@ -247,18 +241,18 @@ const PLANS = {
   },
   golem(g, k) {
     const stone = mix(k.body, '#6b6070', 0.35), dim = shade(stone, -0.25);
-    part(g, k, ell(-24, -52, 9, 9, 8), dim, -62, -42);
-    part(g, k, tube(along([[-24, -50], [-32, -32], [-30, -16]], 5), () => 7), dim, -50, -14);
-    part(g, k, ell(-30, -14, 10, 9, 9), shade(stone, -0.3), -24, -4);
-    part(g, k, ell(-13, -10, 10, 10, 8), shade(stone, -0.1), -20, 0);
-    part(g, k, ell(13, -10, 10, 10, 8), stone, -20, 0);
-    part(g, k, [[-26, -24], [-30, -50], [-16, -66], [16, -66], [30, -50], [26, -24], [0, -16]], stone, -66, -16);
+    part(g, k, ell(-24, -52, 9, 9, 8), dim);
+    part(g, k, tube(along([[-24, -50], [-32, -32], [-30, -16]], 5), () => 7), dim);
+    part(g, k, ell(-30, -14, 10, 9, 9), shade(stone, -0.3));
+    part(g, k, ell(-13, -10, 10, 10, 8), shade(stone, -0.1));
+    part(g, k, ell(13, -10, 10, 10, 8), stone);
+    part(g, k, [[-26, -24], [-30, -50], [-16, -66], [16, -66], [30, -50], [26, -24], [0, -16]], stone);
     for (let i = 0; i < 2 + Math.min(2, k.horns); i++) {
       const x = -20 + i * 13, y = -62 - (i % 2) * 4;
-      part(g, k, [[x - 5, y + 4], [x - 1, y - 14 - i * 2], [x + 5, y + 4]], k.el.color, y - 16, y + 4, { alpha: 0.95 });
+      part(g, k, [[x - 5, y + 4], [x - 1, y - 14 - i * 2], [x + 5, y + 4]], k.el.color, { alpha: 0.95 });
       if (!k.white) glow(g, x, y - 6, 14, k.el.color, 0.35);
     }
-    part(g, k, ell(6, -72, 12, 10, 9), shade(stone, 0.05), -82, -62);
+    part(g, k, ell(6, -72, 12, 10, 9), shade(stone, 0.05));
     eye(g, k, 10, -73, 3.2, true);
     if (!k.white) {
       g.beginPath();
@@ -266,26 +260,25 @@ const PLANS = {
       stroke(g, rgba(k.el.color, 0.8), 1.6);
     }
     gloss(g, k, -10, -56, 14, 6, 0.3);
-    part(g, k, ell(24, -52, 10, 10, 8), stone, -62, -42);
-    part(g, k, tube(along([[24, -50], [34, -34], [34, -18]], 5), () => 7.5), stone, -50, -14);
-    part(g, k, ell(35, -15, 11, 10, 9), shade(stone, 0.05), -26, -4);
+    part(g, k, ell(24, -52, 10, 10, 8), stone);
+    part(g, k, tube(along([[24, -50], [34, -34], [34, -18]], 5), () => 7.5), stone);
+    part(g, k, ell(35, -15, 11, 10, 9), shade(stone, 0.05));
     elementMark(g, k, 24, -60, 6);
   },
   beast(g, k) {
-    const sw = Math.sin(k.t * 2.6 + k.sp.id) * 7;
-    const tail = along([[-24, -36], [-44, -44 + sw * 0.3], [-52, -62 + sw], [-46, -76 + sw]], 9);
-    part(g, k, tube(tail, (u) => 7 + Math.sin(u * Math.PI) * 5), k.body, -78, -30);
+    const sw = Math.sin(k.t * 2.6 + k.sp.id) * 7, tail = along([[-24, -36], [-44, -44 + sw * 0.3], [-52, -62 + sw], [-46, -76 + sw]], 9);
+    part(g, k, tube(tail, (u) => 7 + Math.sin(u * Math.PI) * 5), k.body);
     elementMark(g, k, tail[8][0], tail[8][1], 7);
     legPair(g, k, [-18, -24], [-20, -1], k.dark, 5.5);
     legPair(g, k, [12, -24], [16, -1], k.dark, 5.5);
-    part(g, k, ell(-4, -32, 27, 14, 12), k.body, -46, -18);
-    part(g, k, ell(-2, -24, 17, 6, 10), k.belly, -30, -18, NO_RIM);
+    part(g, k, ell(-4, -32, 27, 14, 12), k.body);
+    part(g, k, ell(-2, -24, 17, 6, 10), k.belly, NO_RIM);
     legPair(g, k, [-14, -22], [-10, 0], k.body, 6);
     legPair(g, k, [16, -22], [22, 0], k.body, 6);
-    if (k.look.pattern !== 1 || k.sp.tier !== 'R') part(g, k, ell(18, -46, 15, 16, 12, 0.16, 1.4), k.accent, -62, -30);
-    part(g, k, [[19, -66], [21, -86], [30, -70]], k.body, -86, -66);
-    part(g, k, [[29, -68], [35, -88], [38, -68]], k.body, -88, -66);
-    part(g, k, [[16, -62], [22, -72], [34, -72], [44, -64], [52, -58], [48, -51], [34, -48], [20, -50]], k.body, -72, -48);
+    if (k.look.pattern !== 1 || k.sp.tier !== 'R') part(g, k, ell(18, -46, 15, 16, 12, 0.16, 1.4), k.accent);
+    part(g, k, [[19, -66], [21, -86], [30, -70]], k.body);
+    part(g, k, [[29, -68], [35, -88], [38, -68]], k.body);
+    part(g, k, [[16, -62], [22, -72], [34, -72], [44, -64], [52, -58], [48, -51], [34, -48], [20, -50]], k.body);
     horns(g, k, 28, -70, Math.max(0, k.horns - 1), 12);
     gloss(g, k, 30, -64, 9, 4);
     gloss(g, k, -12, -40, 14, 5, 0.3);
@@ -305,8 +298,6 @@ function kit(sp, t, st) {
     wings: sp.look.wings || sp.tier === 'L', white: 0, alpha: st.alpha ?? 1, ow: 2.3, rw: 5,
   };
 }
-
-export const creatureHeight = (sp) => 96 * TIER_SIZE[sp.tier];
 
 // st: t (seconds), face (1 right, -1 left), lean (-1 wind-up .. 1 lunge), flash (0..1 white), alpha, gray, noShadow
 export function drawCreature(g, sp, x, y, scale, st = {}) {

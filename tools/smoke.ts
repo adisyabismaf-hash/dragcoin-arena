@@ -1,6 +1,7 @@
 // Dev-only smoke test in headless Chrome: plays whole battles through the real battle scene (both sides on the
 // AI), clicks through the other scenes, summons at the gate, and checks that save -> reload -> load gives the
-// same profile. Prints page errors. Needs `node tools/serve.ts` running.
+// same profile. Prints page errors. Needs `node tools/serve.ts` running. The page is opened with ?shot=smoke, so
+// the game leaves the frames to this script (window.__frames) until it starts a normal loop for the clicks.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,11 +15,10 @@ const BATTLES = `(async () => {
   const { app } = await import('/src/app.js');
   const { newProfile } = await import('/src/meta/progress.js');
   const { NODE, foeOf } = await import('/src/data/world.js');
-  const { step, render } = await import('/src/main.js');
+  const { step, render } = window.__frames;
   const B = await import('/src/ui/battle.js');
   const { chooseAction } = await import('/src/rules/ai.js');
   const { playCard } = await import('/src/rules/battle.js');
-  const { keys } = await import('/src/core/input.js');
   const out = [];
   for (const id of ['d1', 'earth', 'fire', 'hall']) {
     app.p = newProfile(7);
@@ -29,7 +29,7 @@ const BATTLES = `(async () => {
       if (S.b.active === 'P' && !S.busy && !S.b.over) {
         const act = chooseAction(S.b, 'P');
         if (act) { playCard(S.b, 'P', act.card, act.target); S.busy = true; B.playEvents().then(() => { S.busy = false; }); }
-        else keys.pressed.add('Enter');
+        else dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
       }
       step(0.05);
       if (i % 40 === 0) render();
@@ -44,6 +44,9 @@ const BATTLES = `(async () => {
   localStorage.setItem('smoke-expect', JSON.stringify(app.p));
   writeSlot('2', app.p);
   app.go('shop'); render();
+  let last = performance.now();
+  const frame = (now) => { step(Math.min(0.05, (now - last) / 1000)); last = now; render(); requestAnimationFrame(frame); };
+  requestAnimationFrame(frame);
   return JSON.stringify(out, null, 1);
 })()`;
 
@@ -74,7 +77,7 @@ async function main() {
     };
     await send('Runtime.enable');
     await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-    await send('Page.navigate', { url: site });
+    await send('Page.navigate', { url: site + '?shot=smoke' });
     await sleep(1500);
     console.log(await evaluate(BATTLES));
     await click(318, 105);

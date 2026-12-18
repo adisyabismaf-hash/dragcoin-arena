@@ -1,7 +1,8 @@
-// Saves: three slots plus an autosave after every battle, in localStorage, and export/import of a .json
-// file. Nothing leaves the machine.
+// Saves: three slots plus an autosave in localStorage, and .json export/import.
 const KEY = 'dragcoin-arena/';
 export const SLOTS = ['auto', '1', '2', '3'];
+const isProfile = (p) => !!p && p.v === 1 && Array.isArray(p.cards) && Array.isArray(p.deck) && Number.isFinite(p.level);
+const parse = (raw) => { try { return JSON.parse(raw); } catch { return null; } };
 
 export function writeSlot(slot, p) {
   try {
@@ -12,49 +13,27 @@ export function writeSlot(slot, p) {
   }
 }
 
-function readRaw(slot) {
-  try {
-    const raw = localStorage.getItem(KEY + slot);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-export const isProfile = (p) => !!p && p.v === 1 && Array.isArray(p.cards) && Array.isArray(p.deck) && Number.isFinite(p.level);
-export const readSlot = (slot) => { const r = readRaw(slot); return r && isProfile(r.p) ? r.p : null; };
-export const slotInfo = (slot) => { const r = readRaw(slot); return r && isProfile(r.p) ? { at: r.at, level: r.p.level, coins: r.p.coins, badges: Object.keys(r.p.stars).length } : null; };
+const readRaw = (slot) => { try { const r = JSON.parse(localStorage.getItem(KEY + slot)); return r && isProfile(r.p) ? r : null; } catch { return null; } };
+export const readSlot = (slot) => readRaw(slot)?.p ?? null;
+export const slotInfo = (slot) => { const r = readRaw(slot); return r && { at: r.at, level: r.p.level, coins: r.p.coins, badges: Object.keys(r.p.stars).length }; };
 export const latestSlot = () => SLOTS.filter(slotInfo).sort((a, b) => (slotInfo(b).at > slotInfo(a).at ? 1 : -1))[0] ?? null;
 
 export function exportFile(p) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(p, null, 1)], { type: 'application/json' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `dragcoin-arena-lv${p.level}.json`;
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([JSON.stringify(p, null, 1)], { type: 'application/json' })), download: `dragcoin-arena-lv${p.level}.json` });
   document.body.append(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
-export function importFile() {
-  return new Promise((resolve) => {
-    const input = document.getElementById('import-file');
-    input.onchange = () => {
-      const file = input.files[0];
-      input.value = '';
-      if (!file) return resolve(null);
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const p = JSON.parse(reader.result);
-          resolve(isProfile(p) ? p : null);
-        } catch {
-          resolve(null);
-        }
-      };
-      reader.readAsText(file);
-    };
-    input.click();
-  });
-}
+export const importFile = () => new Promise((resolve) => {
+  const input = document.getElementById('import-file');
+  input.onchange = () => {
+    const file = input.files[0], reader = new FileReader();
+    input.value = '';
+    if (!file) return resolve(null);
+    reader.onload = () => { const p = parse(reader.result); resolve(isProfile(p) ? p : null); };
+    reader.readAsText(file);
+  };
+  input.click();
+});

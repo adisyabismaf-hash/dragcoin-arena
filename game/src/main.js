@@ -1,5 +1,5 @@
-// Boot: fit the 1280x800 stage to the window (sharp on high-DPI screens), register the scenes and run the
-// frame loop: clock, scene, particles, effects, bloom. With ?shot=... it stages a screenshot instead.
+// Boot: fit the 1280x800 stage to the window (sharp on high-DPI screens), register the scenes and run the frame
+// loop: clock, scene, particles, effects, bloom.
 import { app } from './app.js';
 import { tick } from './core/tween.js';
 import { bindInput, endFrame } from './core/input.js';
@@ -14,10 +14,8 @@ import { resultScene } from './ui/result.js';
 import { hallScene } from './ui/hall.js';
 import { shopScene } from './ui/shop.js';
 import { trainingScene } from './ui/training.js';
-import { runShot } from './shots.js';
 
-const canvas = document.getElementById('stage');
-const ctx = canvas.getContext('2d');
+const canvas = document.getElementById('stage'), g = canvas.getContext('2d');
 let ratio = 1;
 
 function fit() {
@@ -31,7 +29,7 @@ function fit() {
 
 Object.assign(app.scenes, { title: titleScene, map: mapScene, battle: battleScene, result: resultScene, hall: hallScene, shop: shopScene, training: trainingScene });
 
-export function step(dt) {
+function step(dt) {
   if (fx.stop > 0) fx.stop -= dt;
   else {
     tick(dt);
@@ -41,30 +39,27 @@ export function step(dt) {
   updateFx(dt);
 }
 
-export function render() {
-  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = 'source-over';
-  app.scene.draw(ctx);
-  drawParticles(ctx);
-  drawPops(ctx);
-  drawBanners(ctx, W);
-  app.overlay?.(ctx);
-  bloom(ctx, canvas, 0.38);
-  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-  drawScreenFx(ctx, W, H);
-  drawToast(ctx, W);
+function render() {
+  g.setTransform(ratio, 0, 0, ratio, 0, 0);
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'source-over';
+  app.scene.draw(g);
+  drawParticles(g);
+  drawPops(g);
+  drawBanners(g, W);
+  bloom(g, canvas, 0.32);
+  g.setTransform(ratio, 0, 0, ratio, 0, 0);
+  drawScreenFx(g, W, H);
+  drawToast(g, W);
   endFrame(canvas);
 }
 
 fit();
 addEventListener('resize', fit);
 bindInput(canvas, W, H);
-const query = new URLSearchParams(location.search);
-if (query.get('shot')) {
-  runShot(query.get('shot'), Number(query.get('seed')) || 1, step, render);
-} else {
-  app.go('title');
+// Opened with ?shot=..., the repo's dev tools (screenshots, smoke test) drive the frames themselves.
+if (location.search.includes('shot=')) window.__frames = { step, render };
+else {
   let last = performance.now();
   const frame = (now) => {
     step(Math.min(0.05, (now - last) / 1000));
@@ -72,5 +67,6 @@ if (query.get('shot')) {
     render();
     requestAnimationFrame(frame);
   };
+  app.go('title');
   requestAnimationFrame(frame);
 }

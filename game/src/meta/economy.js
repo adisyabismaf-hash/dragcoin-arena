@@ -1,9 +1,8 @@
-// Dragcoin sinks: the Bazaar (potions, Trail Passes, accessories, magic, selling), the summon gate (gacha
-// with two pity counters that are saved) and Training (coins to EXP, hidden abilities, merging duplicates).
-import { MONSTERS, TIERS } from '../data/monsters.js';
+// Dragcoin sinks: the Bazaar, the summon gate (gacha with two saved pity counters) and Training.
+import { MONSTERS } from '../data/monsters.js';
 import { MAGIC_BY_ID } from '../data/magic.js';
 import { makeRng } from '../core/rng.js';
-import { addCard, removeCard, cardByUid, capacityAt, giveMonsterExp, SELL_PRICE } from './progress.js';
+import { addCard, removeCard, cardByUid, capacityAt, giveMonsterExp, SELL_PRICE, DECK_MAX } from './progress.js';
 
 export const GEAR = {
   ember: { name: 'Ember Ring', stat: 'atk', bonus: 3, price: 120 },
@@ -13,36 +12,24 @@ export const GEAR = {
 };
 export const PRICES = { potion: 30, pass: 80, magic: 50, train: 50, trainExp: 60 };
 export const HIDDEN_PRICE = { R: 100, SR: 200, SSR: 400, L: 800 };
-
-export const GACHA = {
-  single: 100, ten: 900, pitySSR: 50, pityL: 100,
-  rates: { R: 0.8169, SR: 0.18, SSR: 0.003, L: 0.0001 },
-};
+export const GACHA = { single: 100, ten: 900, pitySSR: 50, pityL: 100, rates: { R: 0.8169, SR: 0.18, SSR: 0.003, L: 0.0001 } };
 
 const fail = (why) => ({ ok: false, why });
-const done = (extra = {}) => ({ ok: true, ...extra });
+const done = (extra) => ({ ok: true, ...extra });
+const NO_COINS = 'Not enough dragcoin';
+const monster = (p, uid) => { const c = cardByUid(p, uid); return c && !c.magic ? c : null; };
 
 export function buy(p, item) {
-  if (item === 'potion' || item === 'pass') {
-    if (p.coins < PRICES[item]) return fail('Not enough dragcoin');
-    p.coins -= PRICES[item];
-    if (item === 'potion') p.potions++; else p.passes++;
-    return done();
-  }
-  if (GEAR[item]) {
-    if (p.coins < GEAR[item].price) return fail('Not enough dragcoin');
-    p.coins -= GEAR[item].price;
-    p.gear.push(item);
-    return done();
-  }
-  if (MAGIC_BY_ID[item]) {
-    if (p.coins < PRICES.magic) return fail('Not enough dragcoin');
-    if (p.cards.length >= capacityAt(p.level)) return fail('Collection is full: level up or sell');
-    p.coins -= PRICES.magic;
-    addCard(p, { magic: item });
-    return done();
-  }
-  return fail('Unknown item');
+  const price = item === 'potion' || item === 'pass' ? PRICES[item] : GEAR[item]?.price ?? (MAGIC_BY_ID[item] && PRICES.magic);
+  if (!price) return fail('Unknown item');
+  if (p.coins < price) return fail(NO_COINS);
+  if (MAGIC_BY_ID[item] && p.cards.length >= capacityAt(p.level)) return fail('Collection is full: level up or sell');
+  p.coins -= price;
+  if (item === 'potion') p.potions++;
+  else if (item === 'pass') p.passes++;
+  else if (GEAR[item]) p.gear.push(item);
+  else addCard(p, { magic: item });
+  return done();
 }
 
 export function usePotion(p) {
@@ -62,94 +49,81 @@ export function usePass(p, nodeId) {
   return done();
 }
 
-export const sellPrice = (card) => (card.magic ? SELL_PRICE.magic : SELL_PRICE[MONSTERS[card.id].tier]);
+export const sellPrice = (card) => SELL_PRICE[card.magic ? 'magic' : MONSTERS[card.id].tier];
 
 export function sell(p, uid) {
   const card = cardByUid(p, uid);
   if (!card) return fail('No such card');
   if (p.cards.length <= 8) return fail('Keep at least 8 cards');
-  const price = sellPrice(card);
   if (card.acc) p.gear.push(card.acc);
   removeCard(p, uid);
-  p.coins += price;
-  return done({ price });
+  p.coins += sellPrice(card);
+  return done({ price: sellPrice(card) });
 }
 
 export function equip(p, uid, gearId) {
-  const card = cardByUid(p, uid);
-  const at = p.gear.indexOf(gearId);
-  if (!card || card.magic || at < 0) return fail('Cannot equip that');
+  const card = monster(p, uid), at = p.gear.indexOf(gearId);
+  if (!card || at < 0) return fail('Cannot equip that');
   if (card.acc) p.gear.push(card.acc);
   p.gear.splice(at, 1);
   card.acc = gearId;
   return done();
 }
 
+// One pull: the Legendary pity (100) wins over the SSR pity (50); otherwise the posted rates decide.
 function rollTier(p, rng) {
-  p.pity.ssr++;
-  p.pity.l++;
+  const { L, SSR, SR } = GACHA.rates;
   let tier;
-  if (p.pity.l >= GACHA.pityL) tier = 'L';
-  else if (p.pity.ssr >= GACHA.pitySSR) tier = 'SSR';
-  else {
-    const r = rng.next();
-    const { L, SSR, SR } = GACHA.rates;
-    tier = r < L ? 'L' : r < L + SSR ? 'SSR' : r < L + SSR + SR ? 'SR' : 'R';
-  }
-  if (tier === 'L') { p.pity.l = 0; p.pity.ssr = 0; }
+  if (++p.pity.l >= GACHA.pityL) tier = 'L';
+  else if (++p.pity.ssr >= GACHA.pitySSR) tier = 'SSR';
+  else { const r = rng.next(); tier = r < L ? 'L' : r < L + SSR ? 'SSR' : r < L + SSR + SR ? 'SR' : 'R'; }
+  if (tier === 'L') p.pity.l = p.pity.ssr = 0;
   if (tier === 'SSR') p.pity.ssr = 0;
   return tier;
 }
 
 export function summon(p, count) {
-  const price = count === 10 ? GACHA.ten : GACHA.single * count;
+  const price = count === 10 ? GACHA.ten : GACHA.single * count, rng = makeRng(p.rng), pulled = [];
   if (p.coins < price) return fail(`Needs ${price} dragcoin`);
   if (p.cards.length + count > capacityAt(p.level)) return fail('Collection is full: level up, merge or sell');
   p.coins -= price;
-  const rng = makeRng(p.rng);
-  const pulled = [];
   for (let i = 0; i < count; i++) {
     const tier = rollTier(p, rng);
-    const pool = MONSTERS.filter((m) => m.tier === tier);
-    pulled.push(addCard(p, { id: rng.pick(pool).id, lv: 1 }));
+    pulled.push(addCard(p, { id: rng.pick(MONSTERS.filter((m) => m.tier === tier)).id }));
   }
   p.rng = rng.state;
   return done({ pulled });
 }
 
 export function train(p, uid) {
-  const card = cardByUid(p, uid);
-  if (!card || card.magic) return fail('Pick a monster');
+  const card = monster(p, uid);
+  if (!card) return fail('Pick a monster');
   if (card.lv >= 30) return fail('Already level 30');
-  if (p.coins < PRICES.train) return fail('Not enough dragcoin');
+  if (p.coins < PRICES.train) return fail(NO_COINS);
   p.coins -= PRICES.train;
   giveMonsterExp(card, PRICES.trainExp);
   return done();
 }
 
 export function unlockHidden(p, uid) {
-  const card = cardByUid(p, uid);
-  if (!card || card.magic) return fail('Pick a monster');
+  const card = monster(p, uid), price = card && HIDDEN_PRICE[MONSTERS[card.id].tier];
+  if (!card) return fail('Pick a monster');
   if (card.hidden) return fail('Already unlocked');
-  const price = HIDDEN_PRICE[MONSTERS[card.id].tier];
   if (p.coins < price) return fail(`Needs ${price} dragcoin`);
   p.coins -= price;
   card.hidden = true;
   return done();
 }
 
-// Merge a duplicate into this card: the copy is used up and the card gains 2 levels.
+// Merge: the lowest-level duplicate is used up for +2 levels.
 export function merge(p, uid) {
-  const card = cardByUid(p, uid);
-  if (!card || card.magic) return fail('Pick a monster');
-  const dupe = p.cards.filter((c) => c.uid !== uid && !c.magic && c.id === card.id).sort((a, b) => a.lv - b.lv)[0];
+  const card = monster(p, uid), dupe = card && p.cards.filter((c) => c.uid !== uid && !c.magic && c.id === card.id).sort((a, b) => a.lv - b.lv)[0];
+  if (!card) return fail('Pick a monster');
   if (!dupe) return fail('No duplicate to merge');
   if (card.lv >= 30) return fail('Already level 30');
   if (dupe.acc) p.gear.push(dupe.acc);
   removeCard(p, dupe.uid);
   card.lv = Math.min(30, card.lv + 2);
-  if (!p.deck.includes(uid) && p.deck.length < 12) p.deck.push(uid);
+  if (!p.deck.includes(uid) && p.deck.length < DECK_MAX) p.deck.push(uid);
   return done();
 }
-
-export const tierIndex = (tier) => TIERS.indexOf(tier);

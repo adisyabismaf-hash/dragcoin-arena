@@ -1,10 +1,8 @@
-// Seeded randomness: every battle, gacha pull and screenshot replays the same from the same seed.
-
+// Seeded randomness (mulberry32): every battle, gacha pull and screenshot replays the same from the same seed.
 export function makeRng(seed) {
-  let s = (seed >>> 0) || 1;
+  let s = seed >>> 0 || 1;
   const next = () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
+    let t = (s = (s + 0x6d2b79f5) >>> 0);
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
@@ -22,15 +20,11 @@ export function makeRng(seed) {
       return list;
     },
     get state() { return s; },
-    set state(v) { s = v >>> 0; },
   };
 }
 
-export function hashString(text) {
+export function hashString(str) {
   let h = 2166136261;
-  for (const ch of String(text)) {
-    h ^= ch.codePointAt(0);
-    h = Math.imul(h, 16777619);
-  }
+  for (const ch of String(str)) h = Math.imul(h ^ ch.codePointAt(0), 16777619);
   return h >>> 0;
 }

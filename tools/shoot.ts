@@ -1,6 +1,6 @@
 // Dev-only screenshot taker: drives headless Chrome over the DevTools protocol (Node 22+, stdlib and the
-// global WebSocket). The game itself renders every frame; this only opens it with a ?shot= query and saves
-// what Chrome shows once the game sets window.__SHOT_READY.
+// global WebSocket). The game itself renders every frame; this opens it with a ?shot= query, starts
+// tools/stage.js in the page and saves what Chrome shows once the staging sets window.__SHOT_READY.
 //   node tools/shoot.ts                         every entry of shots.json into screenshots/
 //   node tools/shoot.ts "?shot=cover" out.jpg   one query into one file (optional width height after)
 import { spawn } from 'node:child_process';
@@ -45,11 +45,14 @@ async function main() {
     for (const job of jobs) {
       await send('Emulation.setDeviceMetricsOverride', { width: job.w, height: job.h, deviceScaleFactor: 1, mobile: false });
       await send('Page.navigate', { url: site + job.query });
-      let ready = false;
+      let ready = false, started = false;
       for (let i = 0; i < 120 && !ready; i++) {
         await sleep(150);
-        const r = await send('Runtime.evaluate', { expression: 'window.__SHOT_READY === true', returnByValue: true });
-        ready = r.result?.result?.value === true;
+        // Once the game has booted, import the staging script; then wait for it to finish its frame.
+        const expression = started ? 'window.__SHOT_READY === true' : "!!window.__frames && (import('/tools/stage.js').then((m) => m.run()), true)";
+        const r = await send('Runtime.evaluate', { expression, returnByValue: true });
+        if (started) ready = r.result?.result?.value === true;
+        else started = r.result?.result?.value === true;
       }
       const shot = await send('Page.captureScreenshot', { format: 'jpeg', quality });
       const bytes = Buffer.from(shot.result.data, 'base64');

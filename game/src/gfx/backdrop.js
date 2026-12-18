@@ -1,7 +1,4 @@
-// Painted backdrops. Arenas: an element sky with a low sun and turning god rays, two hazy ranges and a cloud band
-// in parallax, a colosseum ring with lit arches, banners and torches, a sand floor with an etched sigil, swaying
-// grass in front, floating motes, a vignette and fine noise. The overworld: a painted land with element regions,
-// forests, peaks, a lake and drifting cloud shadows. Static layers are painted once into offscreen canvases.
+// Painted arenas (sky, god rays, parallax, colosseum, sand sigil, grass, motes) and the overworld map.
 import { ELEMENT_STYLE } from '../data/elements.js';
 import { TAU, rgba, shade, mix, glow, glyph, clamp, grad, circle, fill, stroke } from './paint.js';
 import { makeRng } from '../core/rng.js';
@@ -10,7 +7,7 @@ export const W = 1280, H = 800;
 const PAD = 40;
 
 // sky stops, sun [x, y, colour], ridges [far, near], wall, floor [centre, edge], mote kind, grass [dark, light]
-export const THEMES = {
+const THEMES = {
   THUNDER: { sky: ['#090519', '#271050', '#7a3aa8', '#f2b860'], sun: [960, 250, '#ffe9a8'], ridge: ['#4a2c74', '#1c0e36'], wall: '#2a1a40', floor: ['#6a5880', '#2a1e3a'], mote: 'spark', grass: ['#22301f', '#5a7448'] },
   EARTH: { sky: ['#160904', '#56260e', '#c4682a', '#ffd590'], sun: [320, 255, '#ffe4ac'], ridge: ['#7a4422', '#2e1608'], wall: '#3e2616', floor: ['#a8763e', '#4c2e14'], mote: 'dust', grass: ['#3a4418', '#80903a'] },
   WIND: { sky: ['#041c26', '#125262', '#5cbcae', '#fff2c6'], sun: [640, 215, '#fffbe2'], ridge: ['#2e7470', '#0e3a3e'], wall: '#1e3e42', floor: ['#78a882', '#2a4e3c'], mote: 'leaf', grass: ['#1a5236', '#60c47c'] },
@@ -51,8 +48,6 @@ function paintArena(theme) {
   const [far, a] = layer(), [near, b] = layer();
   ridge(a, rng, 320, 120, th.ridge[0], th.sky[3], sun);
   ridge(b, rng, 360, 80, th.ridge[1], th.sky[2], sun);
-
-  // The colosseum ring: a curved wall with lit arches, pillars and element banners.
   const [ring, g] = layer();
   g.translate(PAD, 0);
   const top = (x) => 330 - Math.sqrt(Math.max(0, 1 - ((x - 640) / 900) ** 2)) * 70;
@@ -83,8 +78,6 @@ function paintArena(theme) {
     stroke(g, 'rgba(20,10,30,0.8)');
     glyph(g, el.glyph, x, y + 26, 10, rgba(el.light, 0.9));
   }
-
-  // The sand floor: grain, two etched rings and the element sigil, with the wall's shadow along the top.
   const [floor, f] = layer();
   f.translate(PAD, 0);
   f.save();
@@ -111,33 +104,19 @@ function paintArena(theme) {
   return { sky, far, near, ring, floor, th };
 }
 
-let vignette, noise;
-function finishers() {
-  let g;
-  [vignette, g] = layer(W, H);
-  const vg = g.createRadialGradient(W / 2, H * 0.48, H * 0.35, W / 2, H / 2, H * 0.95);
-  vg.addColorStop(0, 'rgba(0,0,0,0)');
-  vg.addColorStop(1, 'rgba(0,0,0,0.72)');
-  g.fillStyle = vg;
-  g.fillRect(0, 0, W, H);
-  [noise, g] = layer(160, 160);
-  const img = g.createImageData(160, 160), rng = makeRng(99);
-  for (let i = 0; i < img.data.length; i += 4) {
-    img.data[i] = img.data[i + 1] = img.data[i + 2] = rng.next() * 255;
-    img.data[i + 3] = 255;
-  }
-  g.putImageData(img, 0, 0);
-}
-
+let vignette;
 export function drawFinish(g, strength = 1) {
-  if (!vignette) finishers();
+  if (!vignette) {
+    const [c, v] = layer(W, H), vg = v.createRadialGradient(W / 2, H * 0.48, H * 0.35, W / 2, H / 2, H * 0.95);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(0,0,0,0.72)');
+    v.fillStyle = vg;
+    v.fillRect(0, 0, W, H);
+    vignette = c;
+  }
   g.save();
   g.globalAlpha = strength;
   g.drawImage(vignette, 0, 0, W, H);
-  g.globalAlpha = 0.05;
-  g.globalCompositeOperation = 'overlay';
-  g.fillStyle = g.createPattern(noise, 'repeat');
-  g.fillRect(0, 0, W, H);
   g.restore();
 }
 
@@ -167,7 +146,6 @@ function clouds(g, t, y, color, speed, alpha, seed) {
   }
 }
 
-// Motes are pure functions of time and index, so the same t always gives the same picture.
 export function motes(g, kind, t, count = 36, area = [0, 0, W, H], alpha = 1) {
   g.save();
   g.globalCompositeOperation = kind === 'leaf' || kind === 'dust' ? 'source-over' : 'lighter';
@@ -221,7 +199,6 @@ function torch(g, x, y, t, i) {
   glyph(g, 'flame', x, y - 7, 5 * f, '#ffe68a');
 }
 
-// mx, my in -1..1 slide the layers apart for parallax; flash lights the whole arena for a beat.
 export function drawArena(g, theme, t, mx = 0, my = 0, flash = 0) {
   if (!layers.has(theme)) layers.set(theme, paintArena(theme));
   const L = layers.get(theme), [sx, sy, sun] = L.th.sun;
@@ -289,7 +266,6 @@ function paintMap(nodes) {
   };
   peaks(earth.x, earth.y, 12, '#8a6a4a');
   peaks(thunder.x - 20, thunder.y + 40, 7, '#5a4a7a');
-  // Forest: round tree crowns with a cast shadow and a lit side, kept clear of the map's nodes.
   for (let i = 0; i < 420; i++) {
     const x = rng.next() * W, y = rng.next() * H;
     if (nodes.some((n) => Math.hypot(n.x - x, n.y - y) < 60)) continue;

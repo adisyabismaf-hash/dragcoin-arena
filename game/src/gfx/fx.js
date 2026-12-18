@@ -1,5 +1,4 @@
-// Screen feel: camera shake, flash, hit-stop, bouncing damage numbers and labels, centre banners, letterbox
-// bars for the side-switch moment, and the bloom pass that makes light bleed.
+// Screen feel: shake, flash, hit-stop, damage pops, banners, letterbox bars and bloom.
 import { clock } from '../core/tween.js';
 import { SERIF, text, rgba, grad } from './paint.js';
 
@@ -7,9 +6,8 @@ export const fx = { shake: 0, flash: 0, flashColor: '#ffffff', stop: 0, bars: 0,
 export const shake = (amount) => { fx.shake = Math.max(fx.shake, amount); };
 export const flash = (a, color = '#ffffff') => { fx.flash = Math.max(fx.flash, a); fx.flashColor = color; };
 export const hitStop = (sec) => { fx.stop = Math.max(fx.stop, sec); };
-export const clearFx = () => { fx.pops.length = fx.banners.length = 0; fx.shake = fx.flash = fx.stop = fx.bars = 0; };
 
-// A number or word that pops, bounces and drifts up. o: color, size, sub (small label above it), subColor, life.
+// o: color, size, sub (label above), subColor, life.
 export const pop = (str, x, y, o = {}) => fx.pops.push({ str, x, y, t0: clock.t, life: o.life ?? (o.sub ? 1.5 : 1.1), color: o.color ?? '#ffffff', size: o.size ?? 40, sub: o.sub ?? '', subColor: o.subColor ?? '#ffe27a' });
 export const banner = (str, o = {}) => fx.banners.push({ str, t0: clock.t, life: o.life ?? 1.4, color: o.color ?? '#ffe7a0', sub: o.sub ?? '', size: o.size ?? 64, y: o.y ?? 360, band: o.band ?? true });
 
@@ -67,7 +65,7 @@ export function drawScreenFx(g, W, H) {
   g.restore();
 }
 
-// Bloom: shrink the frame, multiply it by itself twice (a soft bright-pass), blur it, and add it back.
+// Bloom: shrink, multiply by itself twice (bright-pass), blur, add back.
 let small, soft;
 const canvasOf = () => Object.assign(document.createElement('canvas'), { width: 320, height: 200 });
 export function bloom(g, canvas, strength = 0.5) {
