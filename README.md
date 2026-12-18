@@ -31,7 +31,8 @@ Controls: mouse to pick a card and its target, Space or Enter to end the turn, E
 - An overworld with five stadiums. Each owner plays one stadium rule. Win their badges to face the Grand Champion in the Main Hall.
 - Lose a road duel and that road is chained shut (PATH BLOCKED) until you use a Trail Pass.
 - Dragcoin: buy potions, gear and magic in The Dragon's Hoard, or try the summon gate (pity counters are saved).
-- Training: EXP, hidden abilities, merging duplicates, gear, and your 12-card deck.
+- Bag and deck: every card you own sits in a 50-card bag. The deck screen (from the Bag or before a fight) picks 12 of them; AUTO fills it with your strongest.
+- Training: EXP, hidden abilities, merging duplicates, gear, and a potion button for fainted monsters.
 - Three save slots plus an autosave, with .json export and import. Nothing leaves your machine.
 
 ## Run it

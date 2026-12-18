@@ -8,7 +8,7 @@ export const ELEMENT_STYLE = {
 	EARTH: { color: '#c98a46', deep: '#4e2f10', light: '#ffe3b8', glyph: 'peak' },
 	THUNDER: { color: '#ffd23a', deep: '#6b4a00', light: '#fff6c2', glyph: 'bolt' },
 };
-export const elementMultiplier = (attacker, defender) => (BEATS[attacker] === defender ? 1 + 0.15 : BEATS[defender] === attacker ? 1 - 0.15 : 1);export const counterCover = (el) => ELEMENTS[(ELEMENTS.indexOf(el) + 3) % 5];
+export const elementMultiplier = (attacker, defender) => (BEATS[attacker] === defender ? 1 + .15 : BEATS[defender] === attacker ? 1 - .15 : 1);export const counterCover = el => ELEMENTS[(ELEMENTS.indexOf(el) + 3) % 5];
 export const MAGIC = [
 	{ id: 'shield', name: 'Shield', cost: 2, target: 'ally', icon: 'shield', text: 'Blocks the next hit completely.' },
 	{ id: 'confusion', name: 'Confusion', cost: 2, target: 'enemy', icon: 'daze', text: 'Its next attack hits its own side.' },
@@ -26,7 +26,7 @@ export const MAGIC = [
 	{ id: 'sandstorm', name: 'Sandstorm', cost: 4, target: 'none', icon: 'sand', text: '4 damage to every rival (Earth immune).' },
 	{ id: 'taunt', name: 'Taunt Lock', cost: 3, target: 'ally', icon: 'chain', text: 'Rivals must attack it for 2 turns.' },
 ];
-export const MAGIC_BY_ID = Object.fromEntries(MAGIC.map((m) => [m.id, m]));
+export const MAGIC_BY_ID = Object.fromEntries(MAGIC.map(m => [m.id, m]));
 export const MAGIC_COUNT = MAGIC.length;
 export const TIER_STYLE = {
 	R: { name: 'Rare', frame: ['#f4f6fa', '#9aa3b0', '#5b6470'], glow: '#d8e0ea' },
@@ -63,21 +63,21 @@ const BASE = {
 export const MONSTERS = [];
 ELEMENTS.forEach((el, e) => NAMES[el].split(' ').forEach((name, i) => {
 	const tier = i < 10 ? 'R' : i < 16 ? 'SR' : i < 19 ? 'SSR' : 'L', band = BASE[tier], rng = makeRng(7919 + e * 131 + i * 17);
-	const [hp, atk, def, spd] = ['hp', 'atk', 'def', 'spd'].map((k) => rng.int(...band[k]));
+	const [hp, atk, def, spd] = ['hp', 'atk', 'def', 'spd'].map(k => rng.int(...band[k]));
 	const share = (k, v) => (v - band[k][0]) / Math.max(1, band[k][1] - band[k][0]);
-	const power = (share('hp', hp) + share('atk', atk) * 1.5 + share('def', def) + share('spd', spd) * 0.5) / 4;
+	const power = (share('hp', hp) + share('atk', atk) * 1.5 + share('def', def) + share('spd', spd) * .5) / 4;
 	MONSTERS.push({
 		id: MONSTERS.length, name, el, tier, hp, atk, def, spd, cost: band.cost[0] + Math.round(power * (band.cost[1] - band.cost[0])),
 		body: BODY_NAMES[BODY[el][i]], ability: ABILITY_IDS[(i * 3 + e) % ABILITY_IDS.length],
-		look: { hue: rng.next() * 2 - 1, horns: rng.int(0, 3), eyes: rng.chance(0.18) ? 3 : 2, spikes: rng.int(0, 4), tail: rng.int(0, 2), wings: rng.chance(0.35), pattern: rng.int(0, 2), size: rng.next() },
+		look: { hue: rng.next() * 2 - 1, horns: rng.int(0, 3), eyes: rng.chance(.18) ? 3 : 2, spikes: rng.int(0, 4), tail: rng.int(0, 2), wings: rng.chance(.35), pattern: rng.int(0, 2), size: rng.next() },
 	});
 }));
 export const MONSTER_COUNT = MONSTERS.length;
-export const LEGENDARY_COUNT = MONSTERS.filter((m) => m.tier === 'L').length;
-export const byName = (name) => MONSTERS.find((m) => m.name === name);
-export const monsterExpToNext = (level) => 30 + level * 10;
+export const LEGENDARY_COUNT = MONSTERS.filter(m => m.tier === 'L').length;
+export const byName = name => MONSTERS.find(m => m.name === name);
+export const monsterExpToNext = level => 30 + level * 10;
 export function statsAt(sp, level = 1, acc = null, hidden = false) {
-	const f = 1 + 0.04 * (Math.max(1, Math.min(30, level)) - 1);
+	const f = 1 + .04 * (Math.max(1, Math.min(30, level)) - 1);
 	const s = { hp: Math.round(sp.hp * f), atk: Math.round(sp.atk * f), def: Math.round(sp.def * f), spd: sp.spd + Math.floor((level - 1) / 6) };
 	if (acc) s[acc.stat] += acc.bonus;
 	if (hidden && sp.ability === 'swift') s.spd += 3;
@@ -114,8 +114,8 @@ export const NODES = [
 	duel('d9', 'small', 'Stoker Bram', 'FIRE', 15, 875, 440, 'hall fire'),
 	stadium('FIRE', 18, 'Pyre Lord Cassius', 'scorch', 1110, 430, 'd8 d9'),
 ];
-export const NODE = Object.fromEntries(NODES.map((n) => [n.id, n]));
-export const STADIUM_COUNT = NODES.filter((n) => n.kind === 'stadium').length;
+export const NODE = Object.fromEntries(NODES.map(n => [n.id, n]));
+export const STADIUM_COUNT = NODES.filter(n => n.kind === 'stadium').length;
 export const NPC_RIVALS = [
 	['Aurex', 2400], ['Cassius', 2240], ['Nerine', 2100], ['Vesper', 1980], ['Sorrel', 1870], ['Marlo', 1760], ['Brakka', 1650],
 	['Odile', 1560], ['Liri', 1480], ['Ione', 1400], ['Fenwick', 1330], ['Corvin', 1270], ['Rhosyn', 1210], ['Bram', 1150],
@@ -131,10 +131,10 @@ export function foeDeck(foe, seed = 1) {
 	const count = (t === 'small' ? 10 : 12) - magic, cover = counterCover(foe.el);
 	const tiers = ({ trainer: ['SR', 'SR'], owner: ['SSR', 'SR', 'SR'], champion: ['L', 'SSR', 'SR', 'SR', 'SR'] }[t] ?? []).concat(Array(count).fill('R')).slice(0, count);
 	const cards = tiers.map((tier, i) => {
-		const el = i / count < 0.5 ? foe.el : i / count < 0.8 ? cover : rng.pick(ELEMENTS);
-		return { id: rng.pick(MONSTERS.filter((m) => m.tier === tier && m.el === el)).id, lv: foe.lv, hidden: tier !== 'R' };
+		const el = i / count < .5 ? foe.el : i / count < .8 ? cover : rng.pick(ELEMENTS);
+		return { id: rng.pick(MONSTERS.filter(m => m.tier === tier && m.el === el)).id, lv: foe.lv, hidden: tier !== 'R' };
 	});
-	return [...cards, ...rng.shuffle(MAGIC.map((m) => m.id)).slice(0, magic).map((id) => ({ magic: id }))];
+	return [...cards, ...rng.shuffle(MAGIC.map(m => m.id)).slice(0, magic).map(id => ({ magic: id }))];
 }
 export function rewardFor(foe, seed = 1) {
 	const [lo, hi, exp] = REWARDS[foe.tier] ?? REWARDS.small;

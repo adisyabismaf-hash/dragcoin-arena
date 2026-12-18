@@ -79,10 +79,13 @@ const SHOTS = {
     app.go('bag');
     await advance(1);
   },
-  // Any other scene on a fresh profile, for checking: ?shot=scene&name=shop
+  // Any other scene on a fresh profile, for checking: ?shot=scene&name=shop (&deck=1 opens Training as the deck
+  // builder, &faint=1 faints the first monster to show the potion button)
   async scene(seed, advance) {
+    const q = new URLSearchParams(location.search);
     app.p = newProfile(seed);
-    app.go(new URLSearchParams(location.search).get('name'));
+    if (q.get('faint')) app.p.cards[0].fainted = true;
+    app.go(q.get('name'), q.get('deck') ? { deck: 1, back: 'bag' } : undefined);
     await advance(0.5);
   },
   async title(seed, advance) {

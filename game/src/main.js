@@ -18,7 +18,7 @@ Object.assign(app.scenes, { title: titleScene, map: mapScene, battle: battleScen
 
 function step(dt) {
 	if (fx.stop > 0) fx.stop -= dt;
-	else { tick(dt); app.scene.update?.(dt); updateParticles(dt); }
+	else { tick(dt); app.scene.update?.(dt); updateParticles(dt) }
 	updateFx(dt);
 }
 function render() {
@@ -29,7 +29,7 @@ function render() {
 	drawParticles(g);
 	drawPops(g);
 	drawBanners(g, W);
-	bloom(g, canvas, 0.32);
+	bloom(g, canvas, .32);
 	g.setTransform(ratio, 0, 0, ratio, 0, 0);
 	drawScreenFx(g, W, H);
 	drawToast(g, W);
@@ -42,7 +42,7 @@ bindInput(canvas, W, H);
 if (location.search.includes('shot=')) window.__frames = { step, render };
 else {
 	let last = performance.now();
-	const frame = (now) => { step(Math.min(0.05, (now - last) / 1000)); last = now; render(); requestAnimationFrame(frame); };
+	const frame = now => { step(Math.min(.05, (now - last) / 1000)); last = now; render(); requestAnimationFrame(frame) };
 	app.go('title');
 	requestAnimationFrame(frame);
 }
