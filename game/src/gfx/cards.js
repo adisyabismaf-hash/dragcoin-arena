@@ -1,6 +1,6 @@
 import { ELEMENT_STYLE, TIER_STYLE } from '../data.js';
 import { drawCreature } from './creature.js';
-import { SANS, INK, rrect, circle, fill, stroke, grad, text, costGem, elementBadge, statBadge, magicIcon, shade, rgba, glow } from './paint.js';
+import { SANS, INK, rrect, circle, fill, stroke, grad, text, costGem, elementBadge, statBadge, magicIcon, shade, rgba, glow, canvas, once } from './paint.js';
 
 export const CARD_W = 120, CARD_H = 168;
 const RES = 2, faces = new Map(), MAGIC_FRAME = ['#c9fff0', '#25b39c', '#0b4048'], PRISM = ['#ff7ad9', '#ffd86a', '#7dffb0', '#6ad8ff', '#b88aff', '#ff7ad9'];
@@ -92,16 +92,10 @@ export function coinEmblem(g, x, y, r) {
 	g.restore();
 }
 function face(c, live, back) {
-	const key = back ? 'back' : faceKey(c, live);
-	if (!faces.has(key)) {
-		const img = Object.assign(document.createElement('canvas'), { width: CARD_W * RES, height: CARD_H * RES }), g = img.getContext('2d');
-		g.scale(RES, RES);
-		(back ? paintBack : c.kind === 'magic' ? paintMagic : paintMonster)(g, c, live);
-		if (faces.size > 400) faces.clear();
-		faces.set(key, img);
-	}
-	return faces.get(key);
+	if (faces.size > 400) faces.clear();
+	return once(faces, back ? 'back' : faceKey(c, live), () => { const [img, g] = canvas(CARD_W * RES, CARD_H * RES); g.scale(RES, RES); (back ? paintBack : c.kind === 'magic' ? paintMagic : paintMonster)(g, c, live); return img; });
 }
+const halo = (col, blur) => once(faces, col + blur, () => { const [img, g] = canvas(CARD_W + 128, CARD_H + 128); g.shadowColor = col; g.shadowBlur = blur; rrect(g, 66, 66, CARD_W - 4, CARD_H - 4, 10); fill(g, '#000'); return img; });
 
 export function drawCard(g, c, x, y, s = 1, o = {}) {
 	const t = o.t ?? 0, lift = o.lift ?? 0, hw = CARD_W / 2, hh = CARD_H / 2;
@@ -111,12 +105,12 @@ export function drawCard(g, c, x, y, s = 1, o = {}) {
 	const ts = !back && c && c.kind !== 'magic' ? TIER_STYLE[c.tier] : null;
 	if ((ts && (c.tier === 'SSR' || c.tier === 'L')) || o.selected || o.glowBoost) {
 		const col = o.selected ? '#7ff6ff' : ts ? ts.glow : '#7af7e0';
-		g.save(); g.shadowColor = col; g.shadowBlur = (c?.tier === 'L' ? 34 : 18) + Math.sin(t * 3) * 6 + (o.glowBoost ?? 0) * 20;
-		rrect(g, -hw + 2, -hh + 2, CARD_W - 4, CARD_H - 4, 10); fill(g, col); g.restore();
+		g.save(); g.globalAlpha *= 0.8 + Math.sin(t * 3) * 0.2; g.drawImage(halo(col, c?.tier === 'L' ? 34 : 18), -hw - 64, -hh - 64);
+		if (o.glowBoost) { g.globalAlpha = Math.min(1, o.glowBoost); g.drawImage(halo(col, 40), -hw - 64, -hh - 64); }
+		g.restore();
 	}
-	g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 10 + lift * 14; g.shadowOffsetY = 5 + lift * 8;
+	g.drawImage(halo('rgba(0,0,0,0.6)', lift > 0.5 ? 24 : 10), -hw - 64, -hh - 59 + lift * 8);
 	g.drawImage(face(c, !!o.live || back, back), -hw, -hh, CARD_W, CARD_H);
-	g.shadowColor = 'transparent';
 	if (!back && c) {
 		const foil = c.kind === 'magic' ? 0.18 : { R: 0.16, SR: 0.22, SSR: 0.32, L: 0.5 }[c.tier], gx = -hw + (((t * 0.35 + (c.uid ?? 0) * 0.17) % 1.6) - 0.3) * (CARD_W + CARD_H);
 		g.save(); rrect(g, -hw + 1, -hh + 1, CARD_W - 2, CARD_H - 2, 11); g.clip();

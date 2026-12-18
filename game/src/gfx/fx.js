@@ -1,6 +1,6 @@
 import { clock, makeRng } from '../core.js';
 import { ELEMENT_STYLE } from '../data.js';
-import { SERIF, TAU, text, rgba, grad, glow, glyph, circle, fill, stroke } from './paint.js';
+import { SERIF, TAU, text, rgba, grad, glow, glyph, circle, fill, stroke, canvas } from './paint.js';
 
 const parts = [], KIND = { FIRE: 'ember', WATER: 'droplet', WIND: 'leaf', EARTH: 'dust', THUNDER: 'spark' };
 const GRAV = { ember: -60, droplet: 520, leaf: 40, dust: -10, spark: 0, shard: 620, confetti: 260, coin: 700, ring: 0, star: 0 };
@@ -10,7 +10,7 @@ export const seedParticles = (seed) => { rng = makeRng(seed); parts.length = 0; 
 
 export function burst(kind, x, y, n, o = {}) {
 	const r = () => rng.next(), j = o.jitter ?? 10;
-	for (let i = 0; i < n; i++) {
+	for (let i = 0; i < n && parts.length < 300; i++) {
 		const a = (o.dir ?? -Math.PI / 2) + (r() - 0.5) * (o.spread ?? TAU), sp = (o.speed ?? 220) * (0.35 + r() * 0.9);
 		parts.push({
 			kind, x: x + (r() - 0.5) * j, y: y + (r() - 0.5) * j, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, life: (o.life ?? 0.9) * (0.6 + r() * 0.6),
@@ -120,19 +120,18 @@ export function drawScreenFx(g, W, H) {
 	g.save(); g.globalAlpha = Math.min(1, fx.flash); g.fillStyle = fx.flashColor; g.fillRect(0, 0, W, H); g.restore();
 }
 
-let small, soft;
-const canvasOf = () => Object.assign(document.createElement('canvas'), { width: 320, height: 200 });
-export function bloom(g, canvas, strength = 0.5) {
-	small ??= canvasOf();
-	soft ??= canvasOf();
-	const s = small.getContext('2d'), b = soft.getContext('2d');
-	s.globalCompositeOperation = 'copy'; s.drawImage(canvas, 0, 0, 320, 200);
-	s.globalCompositeOperation = 'multiply'; s.drawImage(small, 0, 0); s.drawImage(small, 0, 0);
-	b.globalCompositeOperation = 'copy'; b.filter = 'blur(5px)'; b.drawImage(small, 0, 0); b.filter = 'none';
+let small, tiny, frame = 0;
+export function bloom(g, cv, strength = 0.5) {
+	const [a, s] = (small ??= canvas(320, 200)), [b, k] = (tiny ??= canvas(80, 50));
+	if (frame++ % 3 === 0) {
+		s.globalCompositeOperation = k.globalCompositeOperation = 'copy'; s.drawImage(cv, 0, 0, 320, 200);
+		s.globalCompositeOperation = 'multiply'; s.drawImage(a, 0, 0); s.drawImage(a, 0, 0);
+		k.drawImage(a, 0, 0, 80, 50);
+	}
 	g.save();
 	g.setTransform(1, 0, 0, 1, 0, 0);
 	g.globalCompositeOperation = 'lighter';
 	g.globalAlpha = strength;
-	g.drawImage(soft, 0, 0, canvas.width, canvas.height);
+	g.drawImage(b, 0, 0, cv.width, cv.height);
 	g.restore();
 }

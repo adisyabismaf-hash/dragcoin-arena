@@ -10,7 +10,7 @@ function fit() {
 	const s = Math.min(innerWidth / W, innerHeight / H);
 	canvas.style.width = `${Math.floor(W * s)}px`;
 	canvas.style.height = `${Math.floor(H * s)}px`;
-	ratio = s * Math.min(2, devicePixelRatio || 1);
+	ratio = Math.min(2, s * (devicePixelRatio || 1));
 	canvas.width = Math.round(W * ratio);
 	canvas.height = Math.round(H * ratio);
 }

@@ -1,5 +1,5 @@
 import { ELEMENT_STYLE } from '../data.js';
-import { TAU, rgba, shade, mix, glow, glyph, clamp, grad, circle, fill, stroke, poly, smoothPath } from './paint.js';
+import { TAU, rgba, shade, mix, glow, glyph, grad, circle, fill, stroke, poly, smoothPath, canvas, once } from './paint.js';
 import { makeRng } from '../core.js';
 
 export const W = 1280, H = 800;
@@ -13,7 +13,7 @@ const THEMES = {
 	HALL: { sky: ['#08051a', '#21114a', '#6c3c9c', '#ffd27e'], sun: [640, 235, '#fff1c4'], ridge: ['#3e2c60', '#160c2a'], wall: '#24183c', floor: ['#7a6a88', '#2c2238'], mote: 'spark', grass: ['#283a28', '#5c704c'] },
 };
 const layers = new Map(), EL = Object.keys(ELEMENT_STYLE);
-export const layer = (w = W + PAD * 2, h = H + PAD) => { const c = Object.assign(document.createElement('canvas'), { width: w, height: h }); return [c, c.getContext('2d')]; };
+export const layer = (w = W + PAD * 2, h = H + PAD) => canvas(w, h);
 const top = (x) => 330 - Math.sqrt(Math.max(0, 1 - ((x - 640) / 900) ** 2)) * 70;
 const rim = (step) => { const p = []; for (let x = -PAD; x <= W + PAD; x += step) p.push([x, top(x)]); return p; };
 
@@ -35,6 +35,8 @@ function paintArena(theme) {
 	for (let i = 0; i < 90; i++) { const x = rng.next() * W, y = rng.next() * 220; s.fillStyle = `rgba(255,255,240,${0.15 + rng.next() * 0.5 * (1 - y / 220)})`; s.fillRect(x, y, 1.6, 1.6); }
 	glow(s, sx, sy, 330, sun, 0.55);
 	glow(s, sx, sy, 70, '#ffffff', 0.9);
+	godRays(s, sx, sy, sun, 0, 12, 1000, 0.08);
+	if (theme === 'HALL') godRays(s, 640, 150, '#ffd27a', 0, 20, 900, 0.06);
 	ridge(a, rng, 320, 120, th.ridge[0], th.sky[3], sun);
 	ridge(b, rng, 360, 80, th.ridge[1], th.sky[2], sun);
 	g.translate(PAD, 0);
@@ -69,19 +71,10 @@ function paintArena(theme) {
 	return { sky, far, near, ring, floor, th };
 }
 
-let vignette;
 export function drawFinish(g, strength = 1) {
-	if (!vignette) {
-		const [c, v] = layer(W, H), vg = v.createRadialGradient(W / 2, H * 0.48, H * 0.35, W / 2, H / 2, H * 0.95);
-		vg.addColorStop(0, 'rgba(0,0,0,0)');
-		vg.addColorStop(1, 'rgba(0,0,0,0.72)');
-		v.fillStyle = vg;
-		v.fillRect(0, 0, W, H);
-		vignette = c;
-	}
 	g.save();
 	g.globalAlpha = strength;
-	g.drawImage(vignette, 0, 0, W, H);
+	g.drawImage(once(layers, 'v', () => { const [c, v] = layer(W, H), vg = v.createRadialGradient(W / 2, H * 0.48, H * 0.35, W / 2, H / 2, H * 0.95); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.72)'); v.fillStyle = vg; v.fillRect(0, 0, W, H); return c; }), 0, 0, W, H);
 	g.restore();
 }
 
@@ -100,12 +93,12 @@ export function godRays(g, x, y, color, t, n, len, a) {
 	g.restore();
 }
 
-export function motes(g, kind, t, count = 36, area = [0, 0, W, H], alpha = 1) {
+function motes(g, kind, t, count) {
 	g.save();
 	g.globalCompositeOperation = kind === 'leaf' || kind === 'dust' ? 'source-over' : 'lighter';
 	for (let i = 0; i < count; i++) {
-		const h1 = (i * 0.6180339) % 1, h2 = (i * 0.4142135) % 1, h3 = (i * 0.7320508) % 1, life = (t * (0.05 + h3 * 0.08) + h2) % 1, fade = Math.sin(life * Math.PI) * alpha;
-		let x = area[0] + h1 * area[2], y = area[1] + h2 * area[3];
+		const h1 = (i * 0.6180339) % 1, h2 = (i * 0.4142135) % 1, h3 = (i * 0.7320508) % 1, life = (t * (0.05 + h3 * 0.08) + h2) % 1, fade = Math.sin(life * Math.PI);
+		let x = h1 * W, y = h2 * H;
 		if (kind === 'ember') {
 			y -= life * 260;
 			x += Math.sin(t + i) * 20;
@@ -132,10 +125,10 @@ export function motes(g, kind, t, count = 36, area = [0, 0, W, H], alpha = 1) {
 	g.restore();
 }
 
-function grass(g, t, colors, left) {
+function grass(g, colors, left) {
 	const rng = makeRng(left ? 11 : 23);
 	for (let i = 0; i < 70; i++) {
-		const x = left ? rng.next() * 250 - 20 : W - rng.next() * 250 + 20, h = 40 + rng.next() * 85 * (1 - Math.abs((left ? x : W - x) - 40) / 400), sway = Math.sin(t * 1.6 + x * 0.04) * h * 0.18;
+		const x = left ? rng.next() * 250 - 20 : W - rng.next() * 250 + 20, h = 40 + rng.next() * 85 * (1 - Math.abs((left ? x : W - x) - 40) / 400), sway = Math.sin(x * 0.04) * h * 0.18;
 		g.beginPath();
 		g.moveTo(x - 3.5, H + 6);
 		g.quadraticCurveTo(x + sway * 0.4, H + 6 - h * 0.6, x + sway, H + 6 - h);
@@ -151,18 +144,18 @@ function torch(g, x, y, t, i) {
 	glyph(g, 'flame', x, y - 7, 5 * f, '#ffe68a');
 }
 
-function stands(g, t, wall, crowd, theme) {
+function stands(g, wall, crowd, theme) {
 	poly(g, [[-PAD, 400], ...rim(20).map(([x, y]) => [x, y - 66]), [W + PAD, 400]]);
 	fill(g, shade(wall, -0.5));
 	const rng = makeRng(31), n = (50 + crowd * 230) | 0;
 	g.beginPath();
 	for (let i = 0; i < n; i++) {
-		const x = rng.next() * (W + PAD * 2) - PAD, y = top(x) - 6 - ((rng.next() * 3) | 0) * 20 - Math.max(0, Math.sin(t * 5 + i * 1.3)) * 4 * crowd, r = 3.6 + rng.next() * 1.4;
+		const x = rng.next() * (W + PAD * 2) - PAD, y = top(x) - 6 - ((rng.next() * 3) | 0) * 20 - Math.max(0, Math.sin(i * 1.3)) * 4 * crowd, r = 3.6 + rng.next() * 1.4;
 		g.moveTo(x + r, y - 9);
 		g.arc(x, y - 9, r, 0, TAU);
 		g.ellipse(x, y + 3, r * 2, r * 1.7, 0, Math.PI, TAU);
 		if (rng.next() < crowd * 0.18) {
-			const fx = x + 6, fy = y - 26 + Math.sin(t * 6 + i) * 3;
+			const fx = x + 6, fy = y - 26 + Math.sin(i) * 3;
 			g.fillStyle = (ELEMENT_STYLE[theme] ?? ELEMENT_STYLE[EL[i % 5]]).color;
 			g.fillRect(fx, fy, 10, 7);
 			g.fillRect(fx - 1, fy, 1.5, 22);
@@ -171,9 +164,9 @@ function stands(g, t, wall, crowd, theme) {
 	fill(g, shade(wall, -0.78));
 }
 
-function banners(g, t, theme) {
+function banners(g, theme) {
 	for (let i = 0; i < 6; i++) {
-		const x = 110 + i * 212, y = top(x) + 4, st = ELEMENT_STYLE[ELEMENT_STYLE[theme] ? theme : EL[i % 5]], sw = (u) => Math.sin(t * 1.7 + i + u * 2) * u * 6;
+		const x = 110 + i * 212, y = top(x) + 4, st = ELEMENT_STYLE[ELEMENT_STYLE[theme] ? theme : EL[i % 5]], sw = (u) => Math.sin(i + u * 2) * u * 6;
 		poly(g, [[x - 18, y], [x + 18, y], [x + 18 + sw(0.5), y + 40], [x + 18 + sw(1), y + 76], [x + sw(0.85), y + 62], [x - 18 + sw(1), y + 76], [x - 18 + sw(0.5), y + 40]]);
 		fill(g, grad(g, 0, y, 0, y + 76, [shade(st.color, 0.1), st.deep]));
 		stroke(g, theme === 'HALL' ? '#f6c453' : 'rgba(20,10,30,0.8)', theme === 'HALL' ? 2.5 : 1);
@@ -183,45 +176,31 @@ function banners(g, t, theme) {
 	}
 }
 
-export function drawArena(g, theme, t, mx = 0, my = 0, flash = 0, crowd = 0.5, lift = 0) {
-	if (!layers.has(theme)) layers.set(theme, paintArena(theme));
-	const L = layers.get(theme), th = L.th, [sx, sy, sun] = th.sun;
+export function drawArena(g, theme, t, mx, my, flash, crowd, lift = 0) {
+	const L = once(layers, theme, () => paintArena(theme)), th = L.th;
 	g.fillStyle = th.floor[1];
 	g.fillRect(0, 0, W, H);
 	g.save();
 	g.translate(0, -lift);
 	g.drawImage(L.sky, 0, 0);
-	godRays(g, sx, sy, sun, t, 12, 1000, 0.075 + flash * 0.1);
-	if (theme === 'HALL') godRays(g, 640, 150, '#ffd27a', -t, 20, 900, 0.06);
 	g.drawImage(L.far, -PAD - mx * 8, -my * 4);
 	g.drawImage(L.near, -PAD - mx * 14, -my * 6);
 	g.save();
 	g.translate(-mx * 20, -my * 8);
-	stands(g, t, th.wall, crowd, theme);
-	g.drawImage(L.ring, -PAD, 0);
-	banners(g, t, theme);
+	g.drawImage(once(layers, theme + crowd, () => { const [c, k] = layer(); k.translate(PAD, 0); stands(k, th.wall, crowd, theme); k.drawImage(L.ring, -PAD, 0); banners(k, theme); return c; }), -PAD, 0);
 	for (let i = 0; i < 5; i++) torch(g, 216 + i * 212, top(216 + i * 212) + 70, t, i);
 	g.restore();
 	g.drawImage(L.floor, -PAD - mx * 28, -my * 10);
-	g.restore();
-	const strike = theme === 'THUNDER' ? clamp((Math.sin(t * 0.9) - 0.985) * 60, 0, 0.35) : 0;
-	g.save();
-	g.fillStyle = `rgba(230,210,255,${strike})`;
-	if (strike > 0) g.fillRect(0, 0, W, H);
 	g.globalCompositeOperation = 'lighter';
-	g.fillStyle = rgba(sun, flash * 0.25);
-	if (flash > 0) g.fillRect(0, 0, W, H);
+	g.fillStyle = rgba(th.sun[2], flash * 0.25);
+	if (flash) g.fillRect(0, 0, W, H + lift);
 	g.restore();
 }
 
-export function drawArenaFront(g, theme, t, mx = 0) {
+export function drawArenaFront(g, theme, t, mx) {
 	const th = THEMES[theme];
 	motes(g, th.mote, t, 34);
-	g.save();
-	g.translate(-mx * 40, 0);
-	grass(g, t, th.grass, true);
-	grass(g, t, th.grass, false);
-	g.restore();
+	g.drawImage(once(layers, theme + 'g', () => { const [c, k] = layer(); k.translate(PAD, 0); grass(k, th.grass, true); grass(k, th.grass, false); return c; }), -PAD - mx * 40, 0);
 	drawFinish(g);
 }
 
@@ -283,12 +262,10 @@ function paintMap(nodes) {
 	return c;
 }
 
-export function drawMapLand(g, nodes, t) {
-	mapLayer ??= paintMap(nodes);
-	g.drawImage(mapLayer, 0, 0);
-	const rng = makeRng(5);
-	for (let i = 0; i < 6; i++) {
-		const x = ((rng.next() * (W + 600) + t * 12) % (W + 600)) - 300, y = rng.next() * H, s = 0.7 + rng.next() * 0.5;
+export const drawMapLand = (g, nodes) => g.drawImage((mapLayer ??= paintMap(nodes)), 0, 0);
+export function drawClouds(g, t) {
+	for (const [i, x0, y, s] of [[0, 70, 118, 0.8], [1, 30, 300, 0.6], [2, 50, 590, 0.62], [3, 1232, 330, 0.62], [4, 1238, 570, 0.58]]) {
+		const x = x0 + Math.sin(t * 0.25 + i * 2) * 10;
 		g.beginPath();
 		g.ellipse(x + 40, y + 60, 110 * s, 40 * s, 0, 0, TAU);
 		fill(g, 'rgba(0,0,0,0.13)');

@@ -1,5 +1,5 @@
 import { ELEMENT_STYLE } from '../data.js';
-import { TAU, shade, mix, rgba, smoothPath, glow, glyph, grad, circle, fill, stroke, poly } from './paint.js';
+import { TAU, shade, mix, rgba, smoothPath, glow, glyph, grad, circle, fill, stroke, poly, canvas, once } from './paint.js';
 
 const INK = 'rgba(14,7,24,0.92)', NO_RIM = { rim: false }, TIER_SIZE = { R: 0.84, SR: 0.97, SSR: 1.1, L: 1.24 };
 const IRIS = { WATER: '#ffcf3a', FIRE: '#ffe14a', WIND: '#ff8a3a', EARTH: '#58e6ff', THUNDER: '#ff4f8f' };
@@ -217,7 +217,10 @@ function kit(sp, t, st) {
 	};
 }
 
+const stills = new Map();
 export function drawCreature(g, sp, x, y, scale, st = {}) {
+	const u = scale * 1.3;
+	if ((st.gray || st.still) && !st.raw) return g.drawImage(once(stills, `${sp.id}:${scale}:${st.face}:${st.gray}`, () => { const [c, k] = canvas(600 * u, 400 * u); k.scale(2, 2); drawCreature(k, sp, 150 * u, 170 * u, scale, { ...st, t: 0, raw: 1 }); return c; }), x - 150 * u, y - 170 * u, 300 * u, 200 * u);
 	const t = st.t ?? 0, face = st.face ?? 1, lean = st.lean ?? 0, k = kit(sp, t, st), br = Math.sin(t * 2.3 + sp.id), size = TIER_SIZE[sp.tier] * (0.95 + sp.look.size * 0.1) * scale;
 	g.save();
 	g.translate(x, y);

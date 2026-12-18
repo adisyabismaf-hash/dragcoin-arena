@@ -355,14 +355,13 @@ function plate(g, key) {
 	text(g, P ? 'ENERGY BANK' : 'BANK', x + 16, P ? y + 82 : ey, P ? 14 : 13, '#7ff6ff', L);
 	for (let i = 0; i < 10; i++) {
 		const on = i < s.energy;
+		if (on) glow(g, x0 + i * r * 2.1, ey, r * 2, '#4fe3ff', 0.6);
 		hexPath(g, x0 + i * r * 2.1, ey, r);
-		g.shadowColor = '#4fe3ff'; g.shadowBlur = on ? 10 : 0;
 		fill(g, on ? '#4fe3ff' : 'rgba(255,255,255,0.08)');
-		g.shadowBlur = 0;
 		stroke(g, on ? '#dffaff' : 'rgba(255,255,255,0.3)', 1.5);
 	}
 	text(g, `${s.energy}/10`, x + w - 16, ey, P ? 30 : 20, '#bff8ff', { al: 'right', wt: 900, font: SERIF, lw: 4, sc: '#08121a' });
-	if (P) text(g, '+3 each turn · unused energy is banked (max 10)', x + 16, y + 140, 13, '#bcd8e8', { al: 'left', wt: 700 });
+	if (P) text(g, '+3 each turn · unused energy banks (max 10)', x + 16, y + 140, 13, '#bcd8e8', { al: 'left', wt: 700 });
 	g.restore();
 }
 function piles(g, key) {

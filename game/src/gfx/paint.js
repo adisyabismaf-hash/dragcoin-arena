@@ -41,10 +41,12 @@ export function smoothPath(g, pts, closed = true) {
 	}
 	if (closed) g.closePath();
 }
+export const canvas = (w, h) => { const c = Object.assign(document.createElement('canvas'), { width: w, height: h }); return [c, c.getContext('2d')]; };
+export const once = (m, key, make) => m.get(key) ?? m.set(key, make()).get(key);
+const glows = new Map();
 export function glow(g, x, y, r, color, a = 0.5) {
-	const gr = g.createRadialGradient(x, y, 0, x, y, r);
-	gr.addColorStop(0, rgba(color, a)); gr.addColorStop(1, rgba(color, 0));
-	g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+	const s = once(glows, color, () => { const [c, k] = canvas(128, 128), gr = k.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, color); gr.addColorStop(1, rgba(color, 0)); k.fillStyle = gr; k.fillRect(0, 0, 128, 128); return c; }), ga = g.globalAlpha;
+	g.globalAlpha = ga * clamp(a, 0, 1); g.drawImage(s, x - r, y - r, r * 2, r * 2); g.globalAlpha = ga;
 }
 
 function icon(g, [f, s, w], x, y, r, color) {
