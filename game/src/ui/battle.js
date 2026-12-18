@@ -8,9 +8,8 @@ import { drawCreature } from '../gfx/creature.js';
 import { drawCard, CARD_W, CARD_H } from '../gfx/cards.js';
 import { burst, elementBurst, shatter, ring, fx, shake, flash, hitStop, pop, banner, shakeOffset } from '../gfx/fx.js';
 import { SERIF, GOLD, TAU, text, panel, bar, rrect, circle, fill, stroke, hexPath, elementBadge, statBadge, magicIcon, rgba, grad, glow, glyph, poly } from '../gfx/paint.js';
-import { button, say, logo, HOOK, FOOTER } from './widgets.js';
+import { button, say, logo, HOOK, FOOTER } from './scenes.js';
 
-// Per side: 3 lanes (front 0-2 guards back 3-5) and 3 magic slots, set face down.
 const POS = { E: [[430, 352], [640, 352], [850, 352], [455, 282], [640, 282], [825, 282]], P: [[400, 476], [640, 476], [880, 476], [375, 584], [640, 584], [905, 584]] };
 const SCALE = { E: [0.62, 0.62, 0.62, 0.52, 0.52, 0.52], P: [0.82, 0.82, 0.82, 0.94, 0.94, 0.94] };
 const MSLOT = { E: [[505, 202], [640, 202], [775, 202]], P: [[480, 642], [640, 642], [800, 642]] };
@@ -169,7 +168,6 @@ const ANIM = {
 		shake(4);
 		await wait(0.22);
 	},
-	// Set face down, flip, show, burn.
 	async cast({ card, side, target }) {
 		const sets = S.sets[side], i = Math.max(0, sets.indexOf(null)), [mx, my] = MSLOT[side][i], set = { card, flip: null };
 		await flight(card, handFrom(card, side), [mx, my], { faceDown: true, s0: side === 'P' ? 0.84 : 0.56, s1: 0.5, sy1: MS, dur: 0.36, arc: 40 });
@@ -216,7 +214,6 @@ const ANIM = {
 		if (at) { pop('FROZEN', ...at, { color: '#bfefff', size: 32 }); burst('star', ...at, 12, { color: '#dff8ff', speed: 140, size: 8 }); }
 		await wait(0.4);
 	},
-	// The hook: the card flies to the winner's hand.
 	async ko(ev) {
 		const { card, side, slot } = ev, [x, y] = feet(side, slot), s = SCALE[side][slot], st = card.el ? ELEMENT_STYLE[card.el] : { color: '#c8a878', light: '#f0dcb8', deep: '#6a4a2a' };
 		flash(0.4); shake(15); hitStop(0.1);
@@ -271,7 +268,6 @@ async function clash(key) {
 	finishClash(b, key);
 	await playEvents();
 }
-// END TURN: your clash, the rival's turn, its clash.
 async function endTurn() {
 	const b = S.b;
 	if (S.busy || b.active !== 'P' || b.over) return;
@@ -345,7 +341,6 @@ function monster(g, side, slot, m) {
 	if (m.sick && side === 'P' && !m.token) text(g, 'zZ', x + 40 * s, y - 96 * s, 15, '#cfd8ff', { lw: 3 });
 }
 
-// Trainer plate: name, LIFE, energy bank.
 function plate(g, key) {
 	const s = S.b.sides[key], P = key === 'P', L = { al: 'left', wt: 900 }, [x, y, w, h] = P ? [14, 628, 300, 160] : [14, 10, 338, 110], hk = clock.t - S.plateHit[key];
 	g.save();
@@ -392,7 +387,6 @@ function hands(g) {
 	const h = list[hot];
 	if (h && S.arrived.has(h.card) && S.selected !== h.card) drawCard(g, h.card, h.x, h.y - 96, 1.12, opts(h, 1));
 }
-// Rival intent arrows with predicted damage.
 function intentArrows(g) {
 	g.save();
 	g.setLineDash([8, 7]);

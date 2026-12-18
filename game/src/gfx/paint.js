@@ -19,7 +19,6 @@ export const poly = (g, pts) => { g.beginPath(); pts.forEach(([x, y]) => g.lineT
 const PATHS = {};
 const path = (d) => (PATHS[d] ??= new Path2D(d));
 
-// o: al, wt, font, lw/sc (outline), glow/gc, maxW, it (italic)
 export function text(g, str, x, y, size = 16, color = '#fff', o = {}) {
 	const font = (s) => `${o.it ? 'italic ' : ''}${o.wt ?? 800} ${s}px ${o.font ?? SANS}`;
 	g.save();

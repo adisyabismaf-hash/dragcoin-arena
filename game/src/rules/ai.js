@@ -1,4 +1,3 @@
-// The rival: banks energy for its big monster, baits up front, guards its best behind, and states its intent.
 import { RULES, other, laneOf, onBoard, targetsFor, targetOf, strikeDamage, attackOrder } from './battle.js';
 import { elementMultiplier as mul } from '../data.js';
 
@@ -47,7 +46,6 @@ function scoreMagic(b, key, card, t) {
 	return 0;
 }
 
-// One action at a time: { card, target }, or null to end the turn.
 export function chooseAction(b, key) {
 	const s = b.sides[key], foe = b.sides[other(key)];
 	const danger = predictStrikes(b, other(key)).filter((p) => p.aim.kind === 'trainer').reduce((sum, p) => sum + p.dmg, 0);

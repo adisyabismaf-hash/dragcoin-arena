@@ -1,6 +1,6 @@
 [
   { "name": "1-cover.jpg", "query": "?shot=cover&seed=1" },
   { "name": "2-victory.jpg", "query": "?shot=victory&seed=1" },
-  { "name": "3-defeat.jpg", "query": "?shot=defeat&seed=1" },
-  { "name": "4-title.jpg", "query": "?shot=title&seed=1" }
+  { "name": "3-defeat-map.jpg", "query": "?shot=defeat&seed=1" },
+  { "name": "4-encyclopedia.jpg", "query": "?shot=bag&seed=1" }
 ]

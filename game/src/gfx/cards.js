@@ -1,4 +1,3 @@
-// Card faces cached as bitmaps; foil and glow drawn live.
 import { ELEMENT_STYLE, TIER_STYLE } from '../data.js';
 import { drawCreature } from './creature.js';
 import { SANS, INK, rrect, circle, fill, stroke, grad, text, costGem, elementBadge, statBadge, magicIcon, shade, rgba, glow } from './paint.js';
@@ -11,7 +10,6 @@ function frame(g, [c0, c1, c2]) {
 	rrect(g, 3.5, 3.5, CARD_W - 7, CARD_H - 7, 9); stroke(g, 'rgba(255,255,255,0.45)', 1);
 	rrect(g, 6, 6, CARD_W - 12, CARD_H - 12, 8); fill(g, '#130c1d');
 }
-// Opens a clipped save(); the caller restores.
 function artWindow(g, h, stops) {
 	g.save(); rrect(g, 9, 9, CARD_W - 18, h, 6); g.clip();
 	const bg = g.createRadialGradient(60, 9 + h * 0.42, 3, 60, 9 + h * 0.5, h * 0.95);
@@ -105,7 +103,6 @@ function face(c, live, back) {
 	return faces.get(key);
 }
 
-// (x, y) = centre. o: rot, faceDown, flip 0..1, t, live, lift, dim, selected, glowBoost
 export function drawCard(g, c, x, y, s = 1, o = {}) {
 	const t = o.t ?? 0, lift = o.lift ?? 0, hw = CARD_W / 2, hh = CARD_H / 2;
 	let back = !!o.faceDown, sx = s;

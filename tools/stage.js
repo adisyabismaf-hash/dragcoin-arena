@@ -1,5 +1,5 @@
 // Dev-only screenshot staging. tools/serve.ts serves this file at /tools/stage.js next to game/, and tools/shoot.ts
-// imports it into a page opened with ?shot=cover|victory|defeat|title&seed=N. It builds a real game state, runs the
+// imports it into a page opened with ?shot=cover|victory|defeat|bag|title|scene&seed=N. It builds a real game state, runs the
 // game's own rules and animation code on a fixed 60 fps clock, stops on the chosen frame and sets
 // window.__SHOT_READY. Imports use the dev server's absolute paths, so they share the page's game modules.
 import { app } from '/src/core.js';
@@ -58,12 +58,32 @@ const SHOTS = {
     app.go('result', { res: applyBattleResult(p, foe, outcome, seed), outcome, foe, theme: 'EARTH' });
     await advance(2.4);
   },
-  // Defeat on the west road: three monsters fainted and the road chained shut.
+  // Defeat on the east road, drawn over the world map: three monsters fainted and Stoker Bram's road chained shut.
   async defeat(seed, advance) {
-    const p = (app.p = newProfile(seed)), foe = foeOf(NODE.d1);
+    const p = (app.p = newProfile(seed)), foe = foeOf(NODE.d9);
+    Object.assign(p, { level: 7, coins: 260, potions: 2 });
+    Object.assign(p.cleared, { d1: true, thunder: true, d3: true, earth: true, d5: true, d7: true });
+    Object.assign(p.stars, { thunder: 3, earth: 2 });
     const lost = p.cards.filter((c) => !c.magic).slice(0, 3).map((c) => c.uid);
     app.go('result', { res: applyBattleResult(p, foe, { winner: 'E', turns: 9, hpLeft: 0, lost, captured: [], switches: { P: 1, E: 3 } }, seed), outcome: null, foe, theme: 'THUNDER' });
     await advance(1.5);
+  },
+  // Bag > Encyclopedia mid-run: the victory profile's 38 species owned, rivals' decks seen, real pity counters.
+  async bag(seed, advance) {
+    await SHOTS.victory(seed, async () => {});
+    seedParticles(seed);
+    const p = app.p;
+    p.seen = MONSTERS.filter((m, i) => i % 3 === 0 || m.name === 'Ignivarre').map((m) => m.id);
+    addCard(p, { id: byName('Thalassor').id, lv: 10 });
+    Object.assign(p.pity, { ssr: 31, l: 64 });
+    app.go('bag');
+    await advance(1);
+  },
+  // Any other scene on a fresh profile, for checking: ?shot=scene&name=shop
+  async scene(seed, advance) {
+    app.p = newProfile(seed);
+    app.go(new URLSearchParams(location.search).get('name'));
+    await advance(0.5);
   },
   async title(seed, advance) {
     app.go('title');

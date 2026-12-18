@@ -1,10 +1,8 @@
-// Boot: fit the stage to the window (sharp on high-DPI), register scenes, run the loop.
 import { app, tick, bindInput, endFrame } from './core.js';
 import { W, H } from './gfx/backdrop.js';
 import { fx, updateFx, drawPops, drawBanners, drawScreenFx, bloom, updateParticles, drawParticles } from './gfx/fx.js';
 import { battleScene } from './ui/battle.js';
-import { drawToast } from './ui/widgets.js';
-import { titleScene, mapScene, hallScene, shopScene, trainingScene, resultScene } from './ui/scenes.js';
+import { drawToast, titleScene, mapScene, hallScene, shopScene, trainingScene, resultScene, bagScene } from './ui/scenes.js';
 
 const canvas = document.getElementById('stage'), g = canvas.getContext('2d');
 let ratio = 1;
@@ -16,7 +14,7 @@ function fit() {
 	canvas.width = Math.round(W * ratio);
 	canvas.height = Math.round(H * ratio);
 }
-Object.assign(app.scenes, { title: titleScene, map: mapScene, battle: battleScene, result: resultScene, hall: hallScene, shop: shopScene, training: trainingScene });
+Object.assign(app.scenes, { title: titleScene, map: mapScene, battle: battleScene, result: resultScene, hall: hallScene, shop: shopScene, training: trainingScene, bag: bagScene });
 
 function step(dt) {
 	if (fx.stop > 0) fx.stop -= dt;
@@ -41,7 +39,6 @@ function render() {
 fit();
 addEventListener('resize', fit);
 bindInput(canvas, W, H);
-// With ?shot=..., the dev tools drive the frames.
 if (location.search.includes('shot=')) window.__frames = { step, render };
 else {
 	let last = performance.now();

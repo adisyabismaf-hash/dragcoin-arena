@@ -1,5 +1,3 @@
-// Battle rules. Front 0-2 guard their lane's back 3-5. +3 energy a turn, banked to 10. Strikes in SPD order deal
-// ATK x (1 +/- 0.15) - DEF/2. A fallen monster joins the side that beat it. Magic burns.
 import { MONSTERS, statsAt, MAGIC_BY_ID, BEATS, elementMultiplier } from '../data.js';
 import { makeRng } from '../core.js';
 
@@ -11,7 +9,6 @@ export const slotOf = (b, m) => b.sides[m.side].slots.indexOf(m);
 export const canAfford = (b, key, card) => card.cost <= b.sides[key].energy;
 const isOnBoard = (b, m) => slotOf(b, m) >= 0;
 const blankStatus = () => ({ shield: false, mirror: false, revive: false, confused: false, frozen: 0, weak: 0, taunt: 0, rally: false, haste: false });
-// Stadium stat rules: [element (null: all), stat, bonus].
 const RULE_BONUS = { static: ['THUNDER', 'atk', 2], bedrock: [null, 'def', 2], gale: ['WIND', 'spd', 3] };
 let nextUid = 1;
 
@@ -124,7 +121,6 @@ function spellHit(b, byKey, t, amount) {
 	return dealt;
 }
 
-// Strike target: a taunter, its lane's front, then back, else the trainer.
 export function targetOf(b, m) {
 	const foe = b.sides[other(m.side)], lane = laneOf(slotOf(b, m));
 	if (m.status.confused) {
@@ -209,7 +205,6 @@ function checkOver(b) {
 	emit(b, { t: 'over', winner: b.winner, text: `${b.sides[b.winner].name} wins!` });
 }
 
-// Aftermath: your monsters the rival holds faint; R/SR captures in hand at a win join you.
 export function battleOutcome(b) {
 	const { P, E } = b.sides, mon = (c) => c.kind === 'monster', all = (s) => [...s.hand, ...s.deck, ...s.discard, ...s.slots.filter(Boolean)];
 	const lost = all(E).filter((c) => mon(c) && c.owner === 'P' && !c.token).concat(P.discard.filter((c) => c.owner === 'P' && mon(c)));

@@ -60,7 +60,6 @@ export function applyBattleResult(p, foe, outcome, seed = 1) {
 		if (node.kind === 'duel' && !p.cleared[node.id]) res.blocked = (p.blocked[node.id] = true) && node.name;
 		return res;
 	}
-	// A repeat win pays half.
 	const r = rewardFor(foe, seed), half = !!p.cleared[node.id] && node.kind !== 'hall', before = reachable(p);
 	res.coins = half ? Math.ceil(r.coins / 2) : r.coins;
 	res.exp = half ? Math.ceil(r.exp / 2) : r.exp;
@@ -140,7 +139,6 @@ export function equip(p, uid, gearId) {
 	return done();
 }
 
-// One pull: L pity (100) beats SSR pity (50), else the posted rates.
 function rollTier(p, rng) {
 	const { L, SSR, SR } = GACHA.rates;
 	let tier;

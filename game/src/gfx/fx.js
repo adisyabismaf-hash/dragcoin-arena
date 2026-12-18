@@ -75,7 +75,7 @@ export function drawParticles(g) {
 	g.restore();
 }
 
-export const fx = { shake: 0, flash: 0, flashColor: '#ffffff', stop: 0, bars: 0, pops: [], banners: [] };
+export const fx = { shake: 0, flash: 0, flashColor: '#ffffff', stop: 0, pops: [], banners: [] };
 export const shake = (amount) => { fx.shake = Math.max(fx.shake, amount); };
 export const flash = (a, color = '#ffffff') => { fx.flash = Math.max(fx.flash, a); fx.flashColor = color; };
 export const hitStop = (sec) => { fx.stop = Math.max(fx.stop, sec); };
@@ -116,9 +116,6 @@ export function drawBanners(g, W) {
 	}
 }
 export function drawScreenFx(g, W, H) {
-	const bar = 24 * fx.bars;
-	g.fillStyle = 'rgba(0,0,0,0.88)';
-	if (bar > 0) { g.fillRect(0, 0, W, bar); g.fillRect(0, H - bar, W, bar); }
 	if (fx.flash <= 0) return;
 	g.save(); g.globalAlpha = Math.min(1, fx.flash); g.fillStyle = fx.flashColor; g.fillRect(0, 0, W, H); g.restore();
 }

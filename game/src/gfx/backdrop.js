@@ -1,5 +1,5 @@
 import { ELEMENT_STYLE } from '../data.js';
-import { TAU, rgba, shade, mix, glow, glyph, clamp, grad, circle, fill, stroke, poly } from './paint.js';
+import { TAU, rgba, shade, mix, glow, glyph, clamp, grad, circle, fill, stroke, poly, smoothPath } from './paint.js';
 import { makeRng } from '../core.js';
 
 export const W = 1280, H = 800;
@@ -100,14 +100,6 @@ export function godRays(g, x, y, color, t, n, len, a) {
 	g.restore();
 }
 
-function clouds(g, t, y, color, speed, alpha, seed) {
-	const rng = makeRng(seed);
-	for (let i = 0; i < 9; i++) {
-		const w = 160 + rng.next() * 220, x = ((rng.next() * (W + 400) + t * speed) % (W + 400)) - 200, cy = y + rng.next() * 70;
-		for (let j = 0; j < 5; j++) glow(g, x + (j - 2) * w * 0.18, cy - Math.sin((j / 4) * Math.PI) * 18, w * 0.28, color, alpha);
-	}
-}
-
 export function motes(g, kind, t, count = 36, area = [0, 0, W, H], alpha = 1) {
 	g.save();
 	g.globalCompositeOperation = kind === 'leaf' || kind === 'dust' ? 'source-over' : 'lighter';
@@ -202,7 +194,6 @@ export function drawArena(g, theme, t, mx = 0, my = 0, flash = 0, crowd = 0.5, l
 	godRays(g, sx, sy, sun, t, 12, 1000, 0.075 + flash * 0.1);
 	if (theme === 'HALL') godRays(g, 640, 150, '#ffd27a', -t, 20, 900, 0.06);
 	g.drawImage(L.far, -PAD - mx * 8, -my * 4);
-	clouds(g, t, 190, sun, 9, 0.16, 7);
 	g.drawImage(L.near, -PAD - mx * 14, -my * 6);
 	g.save();
 	g.translate(-mx * 20, -my * 8);
@@ -235,20 +226,32 @@ export function drawArenaFront(g, theme, t, mx = 0) {
 }
 
 let mapLayer = null;
+const RIVER = [[1050, 200], [1010, 300], [962, 400], [985, 520], [1080, 600], [1180, 700], [1240, 810]];
+const nearRiver = (x, y) => RIVER.some(([ax, ay], j) => { const [bx, by] = RIVER[j + 1] ?? [ax, ay]; for (let u = 0; u <= 1; u += 0.25) if (Math.hypot(ax + (bx - ax) * u - x, ay + (by - ay) * u - y) < 32) return true; });
 function paintMap(nodes) {
 	const [c, g] = layer(W, H), rng = makeRng(4242), at = (id) => nodes.find((n) => n.id === id), lake = at('water'), fire = at('fire');
 	g.fillStyle = grad(g, 0, 0, 0, H, ['#3e5a3a', '#2a3e2c']);
 	g.fillRect(0, 0, W, H);
 	for (let i = 0; i < 260; i++) glow(g, rng.next() * W, rng.next() * H, 30 + rng.next() * 90, rng.chance(0.5) ? '#6a8a4a' : '#22361f', 0.18);
 	for (const n of nodes) if (n.kind === 'stadium') glow(g, n.x, n.y, 190, mix(ELEMENT_STYLE[n.el].color, '#3e5a3a', 0.35), 0.55);
+	g.lineCap = 'round';
+	for (const [w, col] of [[30, '#2a3e2a'], [20, '#2f86c0'], [7, 'rgba(200,240,255,0.45)']]) { g.beginPath(); smoothPath(g, RIVER, false); stroke(g, col, w); }
 	g.beginPath();
 	g.ellipse(lake.x + 90, lake.y - 40, 110, 60, 0.3, 0, TAU);
 	fill(g, '#1f6a9a');
 	stroke(g, 'rgba(200,240,255,0.5)', 3);
-	g.beginPath();
-	g.moveTo(lake.x + 20, lake.y);
-	g.bezierCurveTo(900, 420, 760, 560, 700, 800);
-	stroke(g, 'rgba(80,170,230,0.6)', 10);
+	poly(g, [[1150, 0], [1150, 96], [1190, 118], [1240, 108], [1280, 122], [1280, 0]]); fill(g, '#5a5048');
+	poly(g, [[1160, 0], [1162, 84], [1200, 100], [1280, 96], [1280, 0]]); fill(g, '#7e7264');
+	g.fillStyle = grad(g, 0, 60, 0, 150, ['#bfe8ff', '#5ab0e0']); g.fillRect(1176, 60, 40, 92);
+	for (let i = 0; i < 8; i++) { g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillRect(1178 + i * 5, 60 + rng.next() * 30, 2, 30 + rng.next() * 50); }
+	glow(g, 1196, 152, 44, '#ffffff', 0.85);
+	for (const [x, y, a] of [[1028, 251, 0.74], [968, 447, 0]]) {
+		g.save(); g.translate(x, y); g.rotate(a);
+		g.fillStyle = '#7a5230'; g.fillRect(-26, -13, 52, 26);
+		g.fillStyle = '#4a2e16'; for (let i = -24; i < 26; i += 8) g.fillRect(i, -13, 2, 26);
+		g.fillStyle = '#c89a60'; g.fillRect(-28, -17, 56, 4); g.fillRect(-28, 13, 56, 4);
+		g.restore();
+	}
 	for (let i = 0; i < 14; i++) {
 		const x = fire.x - 60 + rng.next() * 160, y = fire.y + 40 + rng.next() * 140;
 		g.beginPath(); g.moveTo(x, y); g.lineTo(x + 14, y + 6); g.lineTo(x + 20, y + 18);
@@ -262,13 +265,18 @@ function paintMap(nodes) {
 	}
 	for (let i = 0; i < 420; i++) {
 		const x = rng.next() * W, y = rng.next() * H;
-		if (nodes.some((n) => Math.hypot(n.x - x, n.y - y) < 60)) continue;
-		const r = 5 + rng.next() * 7;
+		if (nodes.some((n) => Math.hypot(n.x - x, n.y - y) < 60) || nearRiver(x, y) || (x > 990 && y < 120)) continue;
+		const r = 5 + rng.next() * 7, kind = rng.next();
 		g.beginPath();
 		g.ellipse(x + 3, y + 4, r, r * 0.6, 0, 0, TAU);
 		fill(g, 'rgba(0,0,0,0.3)');
+		if (kind < 0.35) {
+			g.fillStyle = '#4a2e16'; g.fillRect(x - 1.5, y, 3, r * 0.6);
+			for (let j = 0; j < 3; j++) { poly(g, [[x - r * (1 - j * 0.25), y - j * r * 0.55], [x, y - r * (1.1 + j * 0.55)], [x + r * (1 - j * 0.25), y - j * r * 0.55]]); fill(g, mix('#1f4a2c', '#3a7a44', j / 3)); }
+			continue;
+		}
 		circle(g, x, y, r);
-		fill(g, mix('#2f6a34', '#5a9a4a', rng.next()));
+		fill(g, kind > 0.95 ? mix('#e07a9a', '#ffc0d0', rng.next()) : kind > 0.88 ? mix('#c8842a', '#e8b040', rng.next()) : mix('#2f6a34', '#5a9a4a', rng.next()));
 		circle(g, x - r * 0.3, y - r * 0.35, r * 0.45);
 		fill(g, 'rgba(255,255,220,0.18)');
 	}
@@ -279,11 +287,13 @@ export function drawMapLand(g, nodes, t) {
 	mapLayer ??= paintMap(nodes);
 	g.drawImage(mapLayer, 0, 0);
 	const rng = makeRng(5);
-	for (let i = 0; i < 7; i++) {
-		const x = ((rng.next() * (W + 600) + t * 12) % (W + 600)) - 300, y = rng.next() * H;
+	for (let i = 0; i < 6; i++) {
+		const x = ((rng.next() * (W + 600) + t * 12) % (W + 600)) - 300, y = rng.next() * H, s = 0.7 + rng.next() * 0.5;
 		g.beginPath();
-		g.ellipse(x + 30, y + 40, 120, 50, 0, 0, TAU);
-		fill(g, 'rgba(0,0,0,0.125)');
+		g.ellipse(x + 40, y + 60, 110 * s, 40 * s, 0, 0, TAU);
+		fill(g, 'rgba(0,0,0,0.13)');
+		g.beginPath();
+		for (const [dx, dy, r] of [[-60, 6, 30], [-26, -14, 42], [20, -22, 48], [62, -2, 34], [0, 10, 40]]) { g.moveTo(x + (dx + r) * s, y + dy * s); g.arc(x + dx * s, y + dy * s, r * s, 0, TAU); }
+		fill(g, 'rgba(250,252,255,0.78)');
 	}
-	clouds(g, t, -20, '#ffffff', 12, 0.12, 5);
 }

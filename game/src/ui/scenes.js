@@ -1,30 +1,127 @@
-// Scenes: title, world map, Main Hall, The Dragon's Hoard, Training, result.
-import { app, clock, pointer, zone, over, latestSlot, readSlot } from '../core.js';
-import { MONSTERS, MONSTER_COUNT, LEGEND_TITLES, ELEMENT_STYLE, MAGIC, NODES, NODE, STADIUM_RULES, STAR_RULES, TIER_STYLE, ABILITIES, foeOf, monsterExpToNext } from '../data.js';
+import { app, clock, pointer, zone, over, latestSlot, readSlot, SLOTS, slotInfo, writeSlot, exportFile, importFile } from '../core.js';
+import { MONSTERS, MONSTER_COUNT, LEGENDARY_COUNT, MAGIC_COUNT, STADIUM_COUNT, ELEMENTS, LEGEND_TITLES, ELEMENT_STYLE, MAGIC, NODES, NODE, STADIUM_RULES, STAR_RULES, TIER_STYLE, ABILITIES, foeOf, monsterExpToNext } from '../data.js';
 import { newProfile, reachable, finalOpen, usePass, usePotion, leaderboard, badgeCount, expToNext, capacityAt, toggleDeck, DECK_MAX, GEAR, PRICES, HIDDEN_PRICE, GACHA, buy, summon, sell, sellPrice, train, unlockHidden, merge, equip } from '../meta.js';
-import { makeMagic } from '../rules/battle.js';
-import { drawArena, drawArenaFront, drawMapLand, drawFinish, motes, godRays, W, H } from '../gfx/backdrop.js';
+import { makeMonster, makeMagic } from '../rules/battle.js';
+import { drawArena, drawArenaFront, drawMapLand, drawFinish, godRays, W, H } from '../gfx/backdrop.js';
 import { drawCreature } from '../gfx/creature.js';
 import { drawCard, coinEmblem } from '../gfx/cards.js';
 import { burst, ring, confetti, coinShower, banner, flash } from '../gfx/fx.js';
-import { SERIF, GOLD, TAU, text, panel, bar, glow, grad, rgba, shade, rrect, circle, fill, stroke, star, elementBadge } from '../gfx/paint.js';
-import { button, say, logo, topBar, cardView, collectionGrid, slotsPanel, drawSlotsPanel, FOOTER, HOOK } from './widgets.js';
+import { SERIF, SANS, GOLD, TAU, text, panel, bar, glow, grad, rgba, shade, rrect, circle, fill, stroke, star, elementBadge } from '../gfx/paint.js';
+
+export const FOOTER = `${MONSTER_COUNT} MONSTERS · ${ELEMENTS.length} ELEMENTS · ${MAGIC_COUNT} MAGIC CARDS · ${STADIUM_COUNT} STADIUMS · ${LEGENDARY_COUNT} LEGENDARIES`;
+export const HOOK = 'Every monster that falls joins the side that beat it.';
+const HB = { wt: 900, font: SERIF }, B9 = { wt: 900 }, B7 = { wt: 700 };
+export function button(g, label, x, y, w, h, fn, o = {}) {
+	const off = !!o.disabled, hot = !off && over(x, y, w, h), base = o.color ?? (o.primary ? '#e3a12a' : '#3d2b5e');
+	if (!off) zone(x, y, w, h, fn);
+	g.save();
+	g.translate(0, hot && pointer.down ? 2 : 0);
+	g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = 12; g.shadowOffsetY = 4;
+	rrect(g, x, y, w, h, Math.min(16, h / 2.4));
+	fill(g, off ? '#38323f' : grad(g, 0, y, 0, y + h, [shade(base, hot ? 0.5 : 0.3), shade(base, hot ? 0.12 : 0), shade(base, -0.45)]));
+	g.shadowColor = 'transparent';
+	stroke(g, off ? '#57506a' : hot ? '#fff4cc' : o.primary ? '#ffe7a0' : rgba(GOLD, 0.65));
+	text(g, label, x + w / 2, y + h / 2 + 1, o.size ?? Math.min(24, h * 0.44), off ? '#8b849a' : o.primary ? '#2a1404' : '#fff3d6', { font: SERIF, maxW: w - 14 });
+	g.restore();
+	return hot;
+}
+const toast = { msg: '', t0: -99 };
+export const say = (msg) => { toast.msg = msg; toast.t0 = clock.t; };
+export function drawToast(g, W) {
+	const k = clock.t - toast.t0;
+	if (k > 2.6 || !toast.msg) return;
+	g.save();
+	g.globalAlpha = k > 2.2 ? (2.6 - k) / 0.4 : 1;
+	g.font = `700 22px ${SANS}`;
+	const w = g.measureText(toast.msg).width + 50;
+	panel(g, W / 2 - w / 2, 84, w, 44, 22, 0.85);
+	text(g, toast.msg, W / 2, 107, 22, '#fff4d8', B7);
+	g.restore();
+}
+export function logo(g, x, y, s = 1) {
+	const gold = g.createLinearGradient(0, -50, 0, 50);
+	[[0, '#fff8d8'], [0.45, '#ffd25a'], [0.55, '#d78a16'], [1, '#ffe08a']].forEach(([o, c]) => gold.addColorStop(o, c));
+	g.save(); g.translate(x, y); g.scale(s, s);
+	glow(g, 0, 0, 260, '#ffb347', 0.3);
+	text(g, 'DRAGCOIN', 0, 0, 104, gold, { wt: 900, font: SERIF, lw: 12, sc: '#2a1206', glow: 30, gc: 'rgba(255,190,80,0.9)' });
+	text(g, 'A  R  E  N  A', 0, 70, 44, '#fff1cc', { font: SERIF, lw: 8, sc: '#2a1206', glow: 18, gc: 'rgba(255,160,60,0.8)' });
+	g.restore();
+}
+function topBar(g, title, W) {
+	const p = app.p, x0 = 330, L = { al: 'left' };
+	g.fillStyle = grad(g, 0, 0, 0, 70, ['rgba(12,6,24,0.92)', 'rgba(12,6,24,0.55)']); g.fillRect(0, 0, W, 68);
+	g.fillStyle = rgba(GOLD, 0.6); g.fillRect(0, 67, W, 2);
+	text(g, title, 24, 34, 30, '#ffe7a0', { al: 'left', wt: 900, font: SERIF, lw: 5, sc: '#1a0a06' });
+	circle(g, x0, 34, 24); fill(g, '#5a2a8a'); stroke(g, GOLD, 3);
+	text(g, `${p.level}`, x0, 35, 24, '#fff', HB);
+	text(g, 'TRAINER LV', x0 + 34, 22, 13, '#d9c8ff', L);
+	bar(g, x0 + 34, 34, 150, 12, p.level >= 21 ? 1 : p.exp / expToNext(p.level), '#7de0ff', '#3a7cff');
+	text(g, `CARDS ${p.cards.length}/${capacityAt(p.level)}`, x0 + 210, 34, 19, '#e8e0ff', L);
+	coinEmblem(g, x0 + 380, 34, 15);
+	text(g, String(p.coins), x0 + 402, 35, 24, '#ffe6a0', { al: 'left', font: SERIF });
+	text(g, `♥ ${p.potions} POTIONS   ❖ ${p.passes} PASSES   ★ ${badgeCount(p)}/5 BADGES`, x0 + 500, 34, 18, '#f3e6ff', { al: 'left', wt: 700 });
+}
+const room = (g, theme, a, name) => { drawArena(g, theme, clock.t, 0, 0, 0.1, 1); g.fillStyle = `rgba(10,5,20,${a})`; g.fillRect(0, 0, W, H); topBar(g, name, W); };
+const views = new Map();
+function cardView(c) {
+	const key = `${c.uid}:${c.lv}:${c.acc}:${c.hidden}:${c.fainted}`;
+	if (!views.has(key)) {
+		const v = c.magic ? makeMagic(c.magic, 'P', c.uid) : makeMonster({ id: c.id, lv: c.lv, acc: c.acc ? GEAR[c.acc] : null, hidden: c.hidden, fainted: c.fainted }, 'P');
+		views.set(key, Object.assign(v, { uid: c.uid }));
+	}
+	return views.get(key);
+}
+function collectionGrid(g, x, y, pick, selUid) {
+	const p = app.p, tag = { wt: 900, lw: 3 };
+	p.cards.forEach((c, i) => {
+		const cx = x + (i % 10) * 66 + 33, cy = y + Math.floor(i / 10) * 96 + 46;
+		zone(cx - 30, cy - 42, 60, 84, () => pick(c));
+		drawCard(g, cardView(c), cx, cy - (over(cx - 30, cy - 42, 60, 84) ? 5 : 0), 0.5, { t: clock.t, selected: c.uid === selUid, live: true, dim: c.fainted ? 0.5 : 0 });
+		if (p.deck.includes(c.uid)) text(g, 'DECK', cx, cy + 46, 11, '#9dffb0', tag);
+		if (c.fainted) text(g, 'FAINTED', cx, cy, 11, '#ff9a9a', tag);
+	});
+}
+const slotsPanel = { open: null };
+const enterMap = (p, msg) => { app.p = p; slotsPanel.open = null; app.go('map'); say(msg); };
+function drawSlotsPanel(g, W, H) {
+	const mode = slotsPanel.open, x = W / 2 - 330, y = 170;
+	if (!mode) return;
+	g.fillStyle = 'rgba(5,2,12,0.7)'; g.fillRect(0, 0, W, H);
+	zone(0, 0, W, H, () => {});
+	panel(g, x, y, 660, 460, 18, 0.92);
+	head(g, mode === 'save' ? 'SAVE YOUR JOURNEY' : 'LOAD A JOURNEY', W / 2, y + 44, 34);
+	SLOTS.forEach((slot, i) => {
+		const info = slotInfo(slot), ry = y + 86 + i * 72;
+		rrect(g, x + 30, ry, 600, 60, 12); fill(g, 'rgba(255,255,255,0.06)');
+		text(g, slot === 'auto' ? 'AUTOSAVE' : `SLOT ${slot}`, x + 50, ry + 30, 22, '#ffd98a', { al: 'left', wt: 900, font: SERIF });
+		text(g, info ? `Lv ${info.level} · ${info.coins} coins · ${info.badges} badges · ${info.at}` : 'empty', x + 190, ry + 30, 17, info ? '#efe6ff' : '#8c84a0', { al: 'left', wt: 600 });
+		if (mode === 'load') button(g, 'LOAD', x + 510, ry + 10, 100, 40, () => enterMap(readSlot(slot), 'Journey loaded'), { disabled: !info });
+		else if (slot !== 'auto') button(g, 'SAVE', x + 510, ry + 10, 100, 40, () => say(writeSlot(slot, app.p) ? `Saved to slot ${slot}` : 'Could not save'));
+	});
+	if (mode === 'save') button(g, 'EXPORT .JSON', x + 30, y + 390, 200, 46, () => exportFile(app.p));
+	else button(g, 'IMPORT .JSON', x + 30, y + 390, 200, 46, async () => { const p = await importFile(); if (p) enterMap(p, 'Journey imported'); else say('That file is not a Dragcoin Arena save'); });
+	button(g, 'CLOSE', x + 470, y + 390, 160, 46, () => { slotsPanel.open = null; }, { primary: true });
+}
 
 const LEGENDS = MONSTERS.filter((m) => m.tier === 'L');
 const STAND = [[250, 640, 1.05, 1], [445, 600, 0.95, 1], [640, 662, 1.3, 1], [835, 600, 0.95, -1], [1030, 640, 1.05, -1]];
+function legends(g, mx, dy, k, tag) {
+	const ink = { lw: 4, sc: '#140818' };
+	LEGENDS.forEach((sp, i) => {
+		const [x, y0, s0, face] = STAND[[1, 2, 3, 0, 4][i]], y = y0 + dy, s = s0 * k, lx = x - mx * 14, [label, col, gray] = tag(sp);
+		glow(g, x, y - 60 * s, 120 * s, '#ffcf6a', gray ? 0.05 : 0.18);
+		drawCreature(g, sp, lx, y, s, { t: clock.t + i, face, gray });
+		text(g, sp.name.toUpperCase(), lx, y + 22, 15, '#ffe7a0', { ...ink, wt: 900, font: SERIF });
+		text(g, label, lx, y + 40, 12, col, { ...ink, wt: 700, lw: 3, it: true });
+	});
+}
 
 export const titleScene = {
 	enter() { slotsPanel.open = null; },
 	draw(g) {
-		const t = clock.t, mx = pointer.x > 0 ? (pointer.x / W - 0.5) * 2 : 0, last = latestSlot(), ink = { lw: 4, sc: '#140818' };
+		const t = clock.t, mx = pointer.x > 0 ? (pointer.x / W - 0.5) * 2 : 0, last = latestSlot();
 		drawArena(g, 'HALL', t, mx, 0, 0.3, 1);
-		LEGENDS.forEach((sp, i) => {
-			const [x, y, s, face] = STAND[[1, 2, 3, 0, 4][i]], lx = x - mx * 14;
-			glow(g, x, y - 60 * s, 120 * s, '#ffcf6a', 0.18);
-			drawCreature(g, sp, lx, y, s, { t: t + i, face });
-			text(g, sp.name.toUpperCase(), lx, y + 22, 15, '#ffe7a0', { ...ink, wt: 900, font: SERIF });
-			text(g, LEGEND_TITLES[sp.name], lx, y + 40, 12, '#e8dcff', { ...ink, wt: 700, lw: 3, it: true });
-		});
+		legends(g, mx, 0, 1, (sp) => [LEGEND_TITLES[sp.name], '#e8dcff']);
 		drawArenaFront(g, 'HALL', t, mx);
 		g.fillStyle = grad(g, 0, 0, 0, 440, ['rgba(10,4,20,0.7)', 'rgba(10,4,20,0.45)', 'rgba(10,4,20,0)']); g.fillRect(0, 0, W, 440);
 		logo(g, 640, 150, 1);
@@ -35,12 +132,11 @@ export const titleScene = {
 		button(g, 'LOAD', 750, 372, 200, 56, () => { slotsPanel.open = 'load'; });
 		g.fillStyle = 'rgba(8,4,16,0.72)'; g.fillRect(0, 752, W, 48);
 		g.fillStyle = GOLD; g.fillRect(0, 752, W, 2);
-		text(g, FOOTER, 640, 777, 21, '#ffe7a0', { wt: 900, font: SERIF });
+		head(g, FOOTER, 640, 777, 21);
 		drawSlotsPanel(g, W, 800);
 	},
 };
 
-// World map: a lost road duel chains that road (PATH BLOCKED).
 let sel = null;
 const TIER_COLOR = { small: '#6a88b8', trainer: '#a05ad8', owner: '#e0a030' }, HUB = ['hall', 'training', 'shop'];
 const line = (g, pts) => pts.forEach(([x, y]) => g.lineTo(x, y)), oval = (g, y, rx, ry) => { g.beginPath(); g.ellipse(0, y, rx, ry, 0, 0, TAU); };
@@ -62,7 +158,7 @@ function road(g, a, b, state) {
 function nodeIcon(g, n, seen, hot) {
 	const p = app.p, blocked = p.blocked[n.id], cleared = p.cleared[n.id];
 	g.save(); g.translate(n.x, n.y); g.scale(hot ? 1.12 : 1, hot ? 1.12 : 1);
-	if (!seen) { circle(g, 0, 0, 22); fill(g, 'rgba(20,14,30,0.7)'); text(g, '?', 0, 1, 24, '#8a80a0', { wt: 900, font: SERIF }); return g.restore(); }
+	if (!seen) { circle(g, 0, 0, 22); fill(g, 'rgba(20,14,30,0.7)'); text(g, '?', 0, 1, 24, '#8a80a0', HB); return g.restore(); }
 	if (n.kind === 'stadium' || n.kind === 'hall') {
 		const st = n.el ? ELEMENT_STYLE[n.el] : { color: '#f6c453', deep: '#5a3a06' }, r = n.kind === 'hall' ? 62 : 50;
 		glow(g, 0, 0, r * 2, st.color, hot ? 0.55 : 0.35);
@@ -116,57 +212,55 @@ function info(g, n) {
 	lines.forEach((ln, i) => text(g, ln, x + 20, y + 62 + i * 22, 14.5, '#efe6ff', { al: 'left', wt: 600, maxW: w - 40 }));
 	button(g, act[0], x + w - 210, y + h - 58, 190, 46, act[1], { primary: true });
 }
+function world(g, live) {
+	const p = app.p, open = reachable(p), done = (id) => p.cleared[id] || HUB.includes(id);
+	drawMapLand(g, NODES, clock.t);
+	for (const a of NODES) for (const id of a.links) {
+		const b = NODE[id];
+		if (a.id < b.id) road(g, a, b, p.blocked[a.id] || p.blocked[b.id] ? 'blocked' : !(open.has(a.id) && open.has(b.id)) ? 'hidden' : done(a.id) && done(b.id) ? 'done' : 'open');
+	}
+	for (const n of NODES) {
+		const seen = open.has(n.id), r = n.kind === 'hall' ? 62 : n.kind === 'stadium' ? 50 : 32;
+		if (live && seen) zone(n.x - r, n.y - r, r * 2, r * 2, () => { sel = n; });
+		nodeIcon(g, n, seen, live && (sel === n || (seen && over(n.x - r, n.y - r, r * 2, r * 2))));
+	}
+	drawFinish(g, 0.6);
+	topBar(g, 'WORLD MAP', W);
+	button(g, 'BAG', 20, 730, 130, 52, () => app.go('bag'), { primary: true });
+}
 export const mapScene = {
 	enter() { sel = null; slotsPanel.open = null; },
 	draw(g) {
-		const p = app.p, open = reachable(p), done = (id) => p.cleared[id] || HUB.includes(id);
-		drawMapLand(g, NODES, clock.t);
-		for (const a of NODES) for (const id of a.links) {
-			const b = NODE[id];
-			if (a.id < b.id) road(g, a, b, p.blocked[a.id] || p.blocked[b.id] ? 'blocked' : !(open.has(a.id) && open.has(b.id)) ? 'hidden' : done(a.id) && done(b.id) ? 'done' : 'open');
-		}
-		for (const n of NODES) {
-			const seen = open.has(n.id), r = n.kind === 'hall' ? 62 : n.kind === 'stadium' ? 50 : 32;
-			if (seen) zone(n.x - r, n.y - r, r * 2, r * 2, () => { sel = n; });
-			nodeIcon(g, n, seen, sel === n || (seen && over(n.x - r, n.y - r, r * 2, r * 2)));
-		}
-		drawFinish(g, 0.6);
-		topBar(g, 'WORLD MAP', W);
+		world(g, true);
 		if (sel) info(g, sel);
-		else { panel(g, 430, 720, 420, 56, 16, 0.7); text(g, 'Pick a node on the map. Roads open as you win.', 640, 748, 17, '#fff1d8', { wt: 700 }); }
-		button(g, 'COLLECTION', 1120, 600, 146, 46, () => app.go('training'));
+		else { panel(g, 430, 720, 420, 56, 16, 0.7); text(g, 'Pick a node on the map. Roads open as you win.', 640, 748, 17, '#fff1d8', B7); }
 		button(g, 'SAVE', 1120, 656, 146, 46, () => { slotsPanel.open = 'save'; });
 		button(g, 'TITLE', 1120, 712, 146, 46, () => app.go('title'));
 		drawSlotsPanel(g, W, H);
 	},
 };
 
-const hallHead = (g, str, y, size = 28) => text(g, str, 960, y, size, '#ffe7a0', { wt: 900, font: SERIF });
 export const hallScene = {
 	draw(g) {
 		const p = app.p, final = NODE.hall.final;
-		drawArena(g, 'HALL', clock.t, 0, 0, 0.2, 1);
-		g.fillStyle = 'rgba(10,5,20,0.45)'; g.fillRect(0, 0, W, 800);
-		topBar(g, 'MAIN HALL', W);
+		room(g, 'HALL', 0.45, 'MAIN HALL');
 		panel(g, 60, 96, 600, 680, 18, 0.82);
-		text(g, 'LEADERBOARD', 360, 126, 28, '#ffe7a0', { wt: 900, font: SERIF });
+		head(g, 'LEADERBOARD', 360, 126, 28);
 		leaderboard(p).forEach((r, i) => {
 			const y = 154 + i * 29.5;
 			if (r.you) { rrect(g, 76, y - 13, 568, 27, 8); fill(g, 'rgba(246,196,83,0.28)'); }
-			text(g, `${r.rank}`, 104, y, 17, r.rank <= 3 ? GOLD : '#d8d0e8', { wt: 900 });
+			text(g, `${r.rank}`, 104, y, 17, r.rank <= 3 ? GOLD : '#d8d0e8', B9);
 			text(g, r.name, 140, y, 17, r.you ? '#fff4c8' : '#efe6ff', { al: 'left', wt: r.you ? 900 : 600 });
 			text(g, `${r.rating}`, 620, y, 17, '#bff8ff', { al: 'right' });
 		});
 		panel(g, 700, 96, 520, 360, 18, 0.82);
-		hallHead(g, 'THE FINAL', 126);
+		head(g, 'THE FINAL', 960, 126, 28);
 		text(g, final.name, 960, 170, 26, '#ffb08a', { font: SERIF });
-		text(g, `Lv ${final.lv} · FIRE · 45 HP · starts with 3 banked energy`, 960, 202, 16, '#efe6ff', { wt: 700 });
+		text(g, `Lv ${final.lv} · FIRE · 45 HP · starts with 3 banked energy`, 960, 202, 16, '#efe6ff', B7);
 		text(g, `Stadium badges: ${badgeCount(p)}/5`, 960, 250, 22, finalOpen(p) ? '#9dffb0' : '#ffd0a0');
 		text(g, p.champion ? 'You are the champion. Defend the title any time.' : 'Beat all five stadium owners to step into the final.', 960, 284, 15, '#d8d0e8', { wt: 600, maxW: 480 });
 		button(g, 'CHALLENGE THE CHAMPION', 790, 330, 340, 60, () => app.go('battle', { foe: foeOf(NODE.hall), seed: (p.battles + 1) * 104729 }), { primary: true, disabled: !finalOpen(p) });
-		panel(g, 700, 476, 520, 300, 18, 0.82);
-		hallHead(g, 'YOUR RECORD', 506, 24);
-		[`Battles ${p.battles} · Wins ${p.wins} · Losses ${p.losses}`, `Rating ${p.rating}`, `Stars ${Object.values(p.stars).reduce((a, s) => a + s, 0)}/15`].forEach((ln, i) => text(g, ln, 960, 548 + i * 32, 19, '#efe6ff', { wt: 700 }));
+		text(g, `Wins ${p.wins} · Losses ${p.losses} · Rating ${p.rating}`, 960, 420, 17, '#efe6ff', B7);
 		button(g, 'BACK TO MAP', 860, 690, 200, 54, () => app.go('map'));
 		drawFinish(g, 0.6);
 	},
@@ -175,8 +269,8 @@ export const hallScene = {
 let tab = 'bazaar', pulled = null, pickSell = null;
 const magicViews = MAGIC.map((m) => makeMagic(m.id, 'P'));
 const did = (r, msg) => say(r.ok ? msg : r.why);
-const head = (g, str, x, y, size = 24, color = '#ffe7a0') => text(g, str, x, y, size, color, { wt: 900, font: SERIF });
-const RANK = ['R', 'SR', 'SSR', 'L'];
+const head = (g, str, x, y, size = 24, color = '#ffe7a0') => text(g, str, x, y, size, color, HB);
+const RANK = ['R', 'SR', 'SSR', 'L'], RATES = ['81.69%', '18%', '0.3%', '0.01%'];
 function bazaar(g) {
 	const p = app.p, L = { al: 'left' };
 	panel(g, 40, 140, 520, 600, 18, 0.82);
@@ -201,6 +295,18 @@ function bazaar(g) {
 		drawCard(g, v, x, y, 0.84, { t: clock.t, live: p.coins >= PRICES.magic });
 	});
 }
+function odds(g, x, y, own) {
+	const p = app.p, L = { al: 'left', wt: 900 };
+	RANK.forEach((r, i) => {
+		const ts = TIER_STYLE[r], yy = y + i * 32, all = MONSTERS.filter((m) => m.tier === r), n = all.filter((m) => own?.has(m.id)).length;
+		text(g, `${ts.name} · ${RATES[i]}`, x, yy, 15, ts.glow, L);
+		if (own) { text(g, `${n}/${all.length}`, x + 336, yy, 16, '#fff', { al: 'right', wt: 900 }); bar(g, x + 176, yy - 6, 112, 10, n / all.length, ts.glow, shade(ts.glow, -0.4)); }
+	});
+	[['SSR', p.pity.ssr, GACHA.pitySSR, '#d9a0ff'], ['LEGEND', p.pity.l, GACHA.pityL, '#ffd86a']].forEach(([k, v, max, col], i) => {
+		text(g, `${k} PITY ${v}/${max}`, x, y + 140 + i * 30, 14, col, L);
+		bar(g, x + 176, y + 134 + i * 30, 160, 12, v / max, col, shade(col, -0.45));
+	});
+}
 function gate(g) {
 	const p = app.p, t = clock.t, cx = 420, cy = 400;
 	glow(g, cx, cy, 300, '#b25cff', 0.35);
@@ -215,17 +321,9 @@ function gate(g) {
 	button(g, `SUMMON x10 · ${GACHA.ten}`, cx + 10, 620, 240, 60, () => doSummon(10), { primary: true, disabled: p.coins < GACHA.ten });
 	panel(g, 760, 140, 480, 290, 18, 0.84);
 	head(g, 'RATES', 1000, 170);
-	['81.69%', '18%', '0.3%', '0.01%'].forEach((rate, i) => {
-		const ts = TIER_STYLE[RANK[i]];
-		text(g, ts.name.toUpperCase(), 800, 210 + i * 34, 18, ts.glow, { al: 'left' });
-		text(g, rate, 1200, 210 + i * 34, 20, '#fff', { al: 'right', wt: 900 });
-	});
-	text(g, `SSR PITY ${p.pity.ssr}/${GACHA.pitySSR}`, 800, 360, 16, '#d9a0ff', { al: 'left', wt: 900 });
-	bar(g, 1000, 352, 200, 14, p.pity.ssr / GACHA.pitySSR, '#d9a0ff', '#8a2ae6');
-	text(g, `LEGEND PITY ${p.pity.l}/${GACHA.pityL}`, 800, 396, 16, '#ffd86a', { al: 'left', wt: 900 });
-	bar(g, 1000, 388, 200, 14, p.pity.l / GACHA.pityL, '#ffe58a', '#c88a10');
+	odds(g, 820, 214);
 	panel(g, 760, 450, 480, 290, 18, 0.84);
-	text(g, pulled ? 'YOU SUMMONED' : 'Pity counters are saved with your journey.', 1000, 478, 18, '#9dffb0', { wt: 900 });
+	text(g, pulled ? 'YOU SUMMONED' : 'Pity counters are saved with your journey.', 1000, 478, 18, '#9dffb0', B9);
 	pulled?.cards.forEach((c, i) => {
 		const k = Math.min(1, Math.max(0, (t - pulled.t0 - i * 0.12) / 0.35)), one = pulled.cards.length === 1;
 		if (k > 0) drawCard(g, cardView(c), one ? 1000 : 820 + (i % 5) * 90, one ? 600 : 560 + Math.floor(i / 5) * 118, one ? 1 : 0.62, { t, flip: k });
@@ -247,20 +345,47 @@ function selling(g) {
 	head(g, 'PICK A CARD TO SELL', 390, 166, 20);
 	collectionGrid(g, 60, 184, (x) => { pickSell = x.uid; }, pickSell);
 	panel(g, 780, 140, 460, 600, 18, 0.82);
-	if (!c) return text(g, 'Sold cards are gone for good.', 1010, 400, 18, '#d8d0e8', { wt: 700 });
+	if (!c) return text(g, 'Sold cards are gone for good.', 1010, 400, 18, '#d8d0e8', B7);
 	drawCard(g, cardView(c), 1010, 380, 1.5, { t: clock.t, live: true });
 	button(g, `SELL FOR ${sellPrice(c)}`, 900, 640, 220, 58, () => { const r = sell(p, c.uid); did(r, `Sold for ${r.price}`); pickSell = null; }, { primary: true });
 }
 export const shopScene = {
 	enter() { pulled = null; pickSell = null; },
 	draw(g) {
-		drawArena(g, 'FIRE', clock.t, 0, 0, 0.1);
-		g.fillStyle = 'rgba(12,6,22,0.5)'; g.fillRect(0, 0, W, H);
-		topBar(g, "THE DRAGON'S HOARD", W);
+		room(g, 'FIRE', 0.5, "THE DRAGON'S HOARD");
 		[['bazaar', 'SUPPLIES'], ['gate', 'SUMMON'], ['sell', 'SELL']].forEach(([id, label], i) => button(g, label, 40 + i * 190, 82, 176, 46, () => { tab = id; }, { primary: tab === id }));
 		button(g, 'BACK TO MAP', 1060, 82, 180, 46, () => app.go('map'));
 		(tab === 'bazaar' ? bazaar : tab === 'gate' ? gate : selling)(g);
 		drawFinish(g, 0.5);
+	},
+};
+
+export const bagScene = {
+	draw(g) {
+		const p = app.p, own = new Set(p.cards.map((c) => c.id)), seen = new Set(p.seen), L = { al: 'left', wt: 700, maxW: 336 };
+		room(g, 'HALL', 0.62, 'ENCYCLOPEDIA');
+		legends(g, 0, -380, 0.8, (sp) => (own.has(sp.id) ? ['OWNED', '#9dffb0'] : seen.has(sp.id) ? ['SEEN IN BATTLE', '#ffd98a'] : ['NOT FOUND YET', '#a89cc0', true]));
+		panel(g, 16, 336, 860, 448, 18, 0.85);
+		ELEMENTS.forEach((el, e) => {
+			const y = 404 + e * 76, st = ELEMENT_STYLE[el], list = MONSTERS.filter((m) => m.el === el);
+			elementBadge(g, el, 46, y - 12, 15);
+			text(g, el, 70, y - 12, 14, st.light, { al: 'left', wt: 900 });
+			text(g, `${list.filter((m) => own.has(m.id)).length}/${list.length}`, 70, y + 10, 15, '#efe6ff', L);
+			list.forEach((m, i) => {
+				const x = 156 + i * 35.5, o = own.has(m.id);
+				rrect(g, x - 16, y - 34, 32, 64, 6); fill(g, o ? rgba(st.color, 0.4) : 'rgba(255,255,255,0.06)');
+				if (m.tier === 'L') stroke(g, GOLD, 2);
+				if (o || seen.has(m.id)) drawCreature(g, m, x, y + 22, 0.24, { t: clock.t + i, gray: !o, noShadow: true });
+				else text(g, '?', x, y - 2, 22, '#7a7090', HB);
+			});
+		});
+		panel(g, 892, 336, 372, 448, 18, 0.88);
+		head(g, 'OWNED BY TIER', 1078, 362, 20);
+		odds(g, 912, 394, own);
+		head(g, 'HOW TO GET', 1078, 604, 20);
+		['Beat a monster: it joins your hand.', 'Keep R/SR in hand to the win to keep them.', `Dragon's Hoard summon ${GACHA.single} · x10 ${GACHA.ten}`].forEach((s, i) => text(g, s, 912, 632 + i * 26, 14, '#efe6ff', L));
+		button(g, 'TRAINING', 908, 716, 168, 52, () => app.go('training'));
+		button(g, 'MAP', 1086, 716, 162, 52, () => app.go('map'), { primary: true });
 	},
 };
 
@@ -286,21 +411,19 @@ export const trainingScene = {
 	enter() { selUid = app.p.deck[0] ?? null; },
 	draw(g) {
 		const p = app.p, c = p.cards.find((x) => x.uid === selUid);
-		drawArena(g, 'WIND', clock.t, 0, 0, 0.1);
-		g.fillStyle = 'rgba(8,14,20,0.5)'; g.fillRect(0, 0, W, H);
-		topBar(g, 'TRAINING', W);
+		room(g, 'WIND', 0.5, 'TRAINING');
 		panel(g, 30, 84, 700, 700, 18, 0.82);
-		text(g, `COLLECTION ${p.cards.length}/${capacityAt(p.level)} · capacity 10 + 2 x (Lv - 1), max 50 · DECK ${p.deck.length}/${DECK_MAX}`, 380, 108, 15, '#ffe7a0', { wt: 900 });
+		text(g, `COLLECTION ${p.cards.length}/${capacityAt(p.level)} · DECK ${p.deck.length}/${DECK_MAX}`, 380, 108, 15, '#ffe7a0', B9);
 		collectionGrid(g, 50, 126, (x) => { selUid = x.uid; }, selUid);
 		panel(g, 750, 84, 500, 700, 18, 0.82);
 		button(g, 'BACK TO MAP', 1060, 96, 176, 42, () => app.go('map'));
 		if (c) {
 			const inDeck = p.deck.includes(c.uid);
 			drawCard(g, cardView(c), 880, 300, 1.4, { t: clock.t, live: true });
-			if (c.magic) text(g, 'Magic cards are cast once per battle and burn.', 1000, 520, 16, '#bffff2', { wt: 700 });
+			if (c.magic) text(g, 'Magic cards are cast once per battle and burn.', 1000, 520, 16, '#bffff2', B7);
 			else monsterPanel(g, p, c);
 			button(g, inDeck ? 'REMOVE FROM DECK' : 'ADD TO DECK', 780, 710, 440, 54, () => { toggleDeck(p, c.uid); if (!inDeck && !p.deck.includes(c.uid)) say(`The deck holds ${DECK_MAX} cards`); }, { primary: true });
-		} else text(g, 'Pick a card from your collection.', 1000, 400, 18, '#d8d0e8', { wt: 700 });
+		} else text(g, 'Pick a card from your collection.', 1000, 400, 18, '#d8d0e8', B7);
 		drawFinish(g, 0.5);
 	},
 };
@@ -317,12 +440,12 @@ export const resultScene = {
 	},
 	draw: (g) => (R.res.won ? victory(g) : defeat(g)),
 };
-function title(g, str, color, sub, k) {
+function title(g, str, color, sub, k, x = 640, size = 118) {
 	const s = Math.min(1, k / 0.35);
-	g.save(); g.translate(640, 128); g.scale(2 - s, 2 - s); g.globalAlpha = s;
-	text(g, str, 0, 0, 118, color, { wt: 900, font: SERIF, lw: 12, sc: '#1a0a06', glow: 40, gc: rgba(color, 0.9) });
+	g.save(); g.translate(x, 128); g.scale(2 - s, 2 - s); g.globalAlpha = s;
+	text(g, str, 0, 0, size, color, { wt: 900, font: SERIF, lw: 12, sc: '#1a0a06', glow: 40, gc: rgba(color, 0.9) });
 	g.restore();
-	text(g, sub, 640, 206, 26, '#fff1d8', { wt: 700, font: SERIF, lw: 5 });
+	text(g, sub, x, 206, 26, '#fff1d8', { wt: 700, font: SERIF, lw: 5 });
 }
 function stars(g, x, y, n, k) {
 	for (let i = 0; i < 3; i++) {
@@ -332,17 +455,16 @@ function stars(g, x, y, n, k) {
 		g.restore();
 	}
 }
-// The first capture's sheet: stats, ability and the collection count.
 function captureSheet(g, p, c) {
 	const v = cardView(c), ts = TIER_STYLE[v.tier], ab = ABILITIES[v.sp.ability], have = new Set(p.cards.filter((x) => !x.magic).map((x) => x.id)).size, L = (s, y, size, col, o = {}) => text(g, s, 706, y, size, col, { al: 'left', wt: 700, maxW: 450, ...o });
 	rrect(g, 686, 414, 480, 236, 12); fill(g, 'rgba(10,5,20,0.6)'); stroke(g, rgba(ts.glow, 0.7), 2);
 	elementBadge(g, v.el, 724, 446, 18);
 	text(g, v.name.toUpperCase(), 752, 446, 30, '#fff1d8', { al: 'left', wt: 900, font: SERIF, lw: 5 });
-	L(`${ts.name} · ${v.el} · Lv ${v.lv} · cost ${v.cost}`, 480, 15, ts.glow, { wt: 900 });
-	[['ATK', v.atk], ['DEF', v.def], ['SPD', v.spd], ['HP', v.maxHp]].forEach(([k, n], i) => { text(g, k, 742 + i * 108, 510, 13, GOLD, { wt: 900 }); text(g, String(n), 742 + i * 108, 540, 32, '#fff', { wt: 900, font: SERIF }); });
-	L(`ABILITY · ${ab.name}${v.ability ? '' : ' (unlock in Training)'}`, 578, 16, '#9dffb0', { wt: 900 });
+	L(`${ts.name} · ${v.el} · Lv ${v.lv} · cost ${v.cost}`, 480, 15, ts.glow, B9);
+	[['ATK', v.atk], ['DEF', v.def], ['SPD', v.spd], ['HP', v.maxHp]].forEach(([k, n], i) => { text(g, k, 742 + i * 108, 510, 13, GOLD, B9); text(g, String(n), 742 + i * 108, 540, 32, '#fff', HB); });
+	L(`ABILITY · ${ab.name}${v.ability ? '' : ' (unlock in Training)'}`, 578, 16, '#9dffb0', B9);
 	L(ab.text, 600, 14, '#d8d0e8');
-	L(`COLLECTION ${have}/${MONSTER_COUNT}`, 632, 17, '#ffe7a0', { wt: 900 });
+	L(`COLLECTION ${have}/${MONSTER_COUNT}`, 632, 17, '#ffe7a0', B9);
 	bar(g, 916, 625, 230, 14, have / MONSTER_COUNT, '#ffe58a', '#c88a10');
 }
 function victory(g) {
@@ -352,61 +474,55 @@ function victory(g) {
 	g.fillStyle = 'rgba(14,6,26,0.45)'; g.fillRect(0, 0, W, H);
 	godRays(g, 640, 128, '#ffd27a', t * 3, 18, 520, 0.24);
 	title(g, 'VICTORY', '#ffe27a', `You beat ${foe.name}!`, k);
-	[[200, 'DRAGCOIN'], [540, 'TRAINER EXP'], [880, stadium ? 'STADIUM STARS' : 'RATING']].forEach(([x, label]) => { panel(g, x, 236, 300, 150, 16, 0.7); text(g, label, x + 150, 258, 16, GOLD, { wt: 900 }); });
+	[[200, 'DRAGCOIN'], [540, 'TRAINER EXP'], [880, stadium ? 'STADIUM STARS' : 'RATING']].forEach(([x, label]) => { panel(g, x, 236, 300, 150, 16, 0.7); text(g, label, x + 150, 258, 16, GOLD, B9); });
 	coinEmblem(g, 268, 318, 36);
 	text(g, `+${Math.round(res.coins * grow)}`, 420, 318, 56, '#ffe6a0', big('#2a1206'));
-	text(g, `${p.coins} in your purse`, 350, 366, 15, '#e8dcff', { wt: 700 });
+	text(g, `${p.coins} in your purse`, 350, 366, 15, '#e8dcff', B7);
 	text(g, `+${Math.round(res.exp * grow)} EXP`, 690, 300, 44, '#9ff0ff', big('#08121a'));
 	bar(g, 570, 330, 240, 14, p.level >= 21 ? 1 : (p.exp / expToNext(p.level)) * Math.min(1, k / 1.4), '#7de0ff', '#3a7cff');
 	if (res.levelUps) text(g, `LEVEL UP! NOW LV ${p.level}`, 690, 364, 24, '#ffe27a', { ...big('#2a1206'), lw: 5, glow: 18, gc: 'rgba(255,220,100,0.9)' });
-	else text(g, `TRAINER LV ${p.level}`, 690, 364, 17, '#e8dcff', { wt: 900 });
+	else text(g, `TRAINER LV ${p.level}`, 690, 364, 17, '#e8dcff', B9);
 	if (stadium) stars(g, 1030, 318, res.stars, k);
 	else text(g, `+${res.rating}`, 1030, 318, 54, '#ffe6a0', big('#2a1206'));
-	text(g, stadium ? 'half HP left · no monster lost' : 'Main Hall leaderboard', 1030, 366, 14, '#e8dcff', { wt: 700 });
+	text(g, stadium ? 'half HP left · no monster lost' : 'Main Hall leaderboard', 1030, 366, 14, '#e8dcff', B7);
 	panel(g, 200, 400, 980, 262, 16, 0.6);
-	text(g, n ? 'CAPTURED: THEY JOIN YOUR COLLECTION' : 'REWARD', n ? 440 : 640, 424, 18, '#9dffb0', { wt: 900 });
+	text(g, n ? 'CAPTURED: THEY JOIN YOUR COLLECTION' : 'REWARD', n ? 440 : 640, 424, 18, '#9dffb0', B9);
 	res.newCards.slice(0, 3).forEach((card, i) => {
 		const fk = Math.min(1, Math.max(0, (k - 0.9 - i * 0.25) / 0.45));
 		if (fk > 0) drawCard(g, cardView(card), 440 + (i - (n - 1) / 2) * 140, 540, 1, { t, flip: fk, lift: 0.6 });
 	});
 	if (n) captureSheet(g, p, res.newCards[0]);
-	else text(g, 'Keep R/SR captures in your hand at the end to add them to your collection.', 640, 540, 20, '#efe6ff', { wt: 700 });
-	if (res.sold.length) text(g, `Collection full: ${res.sold.length} capture(s) sold for ${res.sold.reduce((a, s) => a + s.price, 0)}`, 640, 648, 15, '#ffd8a0', { wt: 700 });
+	else text(g, 'Keep R/SR captures in your hand at the end to add them to your collection.', 640, 540, 20, '#efe6ff', B7);
+	if (res.sold.length) text(g, `Collection full: ${res.sold.length} capture(s) sold for ${res.sold.reduce((a, s) => a + s.price, 0)}`, 640, 648, 15, '#ffd8a0', B7);
 	if (res.unlocked.length) { panel(g, 300, 672, 680, 50, 25, 0.8, '#9dffb0'); text(g, `ROAD UNLOCKED: ${res.unlocked.join(', ')}`, 640, 698, 22, '#c8ffd4', { wt: 900, font: SERIF, maxW: 650 }); }
 	button(g, 'CONTINUE', 540, 734, 200, 54, () => app.go('map'), { primary: true });
 	drawFinish(g, 0.7);
 }
 function defeat(g) {
-	const { res, foe } = R, t = clock.t, k = t - R.t0, p = app.p, n = Math.min(5, res.fainted.length);
-	drawArena(g, R.theme, t, 0, 0, 0);
-	g.fillStyle = 'rgba(30,4,10,0.62)'; g.fillRect(0, 0, W, H);
-	glow(g, 640, 130, 420, '#ff2a2a', 0.25);
-	motes(g, 'dust', t, 30);
-	title(g, 'DEFEAT', '#ff8a8a', `${foe.name} wins this time`, k);
-	panel(g, 160, 236, 960, 250, 16, 0.7, '#ff8a8a');
-	text(g, n ? 'FAINTED: THEY FIGHT AT HALF HP UNTIL A POTION HEALS THEM' : 'Nobody fainted', 640, 260, 18, '#ffb0b0', { wt: 900 });
-	res.fainted.slice(0, 5).forEach((card, i) => {
-		const x = 640 + (i - (n - 1) / 2) * 180, sp = MONSTERS[card.id];
-		drawCreature(g, sp, x, 420, 1.15, { gray: true });
-		text(g, sp.name, x, 444, 18, '#d8d0e0', { font: SERIF });
-		text(g, 'FAINTED', x, 466, 13, '#ff9a9a', { wt: 900, lw: 3 });
+	const { res, foe } = R, t = clock.t, k = t - R.t0, p = app.p, n = Math.min(3, res.fainted.length), at = NODE[foe.nodeId], cx = at.x > 640 ? 301 : 975, px = cx - 285;
+	world(g, false);
+	g.save(); g.setLineDash([10, 8]); g.lineDashOffset = -t * 30; circle(g, at.x, at.y, 48 + Math.sin(t * 4) * 4); stroke(g, '#ff5a4a', 5); g.restore();
+	panel(g, px, 76, 570, 644, 20, 0.95, '#ff8a8a');
+	title(g, 'DEFEAT', '#ff8a8a', `${foe.name} wins this time`, k, cx, 90);
+	text(g, n ? 'FAINTED: HALF HP UNTIL A POTION HEALS THEM' : 'Nobody fainted', cx, 248, 16, '#ffb0b0', B9);
+	res.fainted.slice(0, 3).forEach((card, i) => {
+		const x = cx + (i - (n - 1) / 2) * 170, sp = MONSTERS[card.id];
+		drawCreature(g, sp, x, 380, 1, { gray: true });
+		text(g, sp.name, x, 408, 18, '#d8d0e0', { font: SERIF });
 	});
 	if (res.blocked) {
-		const y = 548;
-		for (let i = 0; i < 24; i++) { g.beginPath(); g.ellipse(236 + i * 34, y + Math.sin(i * 0.7) * 3, 22, i % 2 ? 4 : 12, 0, 0, TAU); stroke(g, i % 2 ? '#cbbcae' : '#857565', 8); }
-		panel(g, 330, y - 44, 620, 88, 16, 0.92, '#ff5a5a');
-		text(g, 'PATH BLOCKED', 640, y - 12, 44, '#ff6a5a', { wt: 900, font: SERIF, lw: 7, sc: '#1a0606', glow: 20, gc: 'rgba(255,60,40,0.8)' });
-		text(g, `${res.blocked} holds the road. A Trail Pass (80) reopens it.`, 640, y + 26, 17, '#ffe0d8', { wt: 700 });
+		chain(g, px + 45, 500); chain(g, px + 525, 500);
+		text(g, 'PATH BLOCKED', cx, 492, 44, '#ff6a5a', { wt: 900, font: SERIF, lw: 7, sc: '#1a0606', glow: 20, gc: 'rgba(255,60,40,0.8)' });
+		text(g, `${res.blocked} chains the road on the map. A Trail Pass (80) reopens it.`, cx, 532, 15, '#ffe0d8', { wt: 700, maxW: 530 });
 	}
-	text(g, `Rating ${res.rating} · ${p.potions} potions · ${p.coins} dragcoin`, 640, 628, 18, '#efe6ff', { wt: 700 });
-	button(g, `USE POTION (${p.potions})`, 300, 660, 240, 58, () => {
+	text(g, `Rating ${res.rating} · ${p.potions} potions · ${p.coins} dragcoin`, cx, 590, 17, '#efe6ff', B7);
+	button(g, `USE POTION (${p.potions})`, px + 18, 630, 204, 58, () => {
 		const r = usePotion(p);
 		if (!r.ok) return say(r.why);
 		res.fainted = [];
-		burst('star', 640, 380, 30, { color: '#7dff9a', speed: 300, size: 10 });
+		burst('star', cx, 360, 30, { color: '#7dff9a', speed: 300, size: 10 });
 		say(`${r.healed} monster(s) healed`);
 	}, { color: '#2a8a5a' });
-	button(g, 'THE HOARD', 560, 660, 180, 58, () => app.go('shop'));
-	button(g, 'MAP', 760, 660, 220, 58, () => app.go('map'), { primary: true });
-	drawFinish(g, 0.8);
+	button(g, 'THE HOARD', px + 234, 630, 156, 58, () => app.go('shop'));
+	button(g, 'MAP', px + 402, 630, 150, 58, () => app.go('map'), { primary: true });
 }
