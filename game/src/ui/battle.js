@@ -108,8 +108,8 @@ async function opening() {
 }
 
 function handSlots(key) {
-	const hand = S.b.sides[key].hand, n = hand.length, P = key === 'P', gap = P ? Math.min(92, 640 / Math.max(1, n)) : Math.min(50, 420 / Math.max(1, n));
-	return hand.map((card, i) => { const off = i - (n - 1) / 2; return P ? { card, x: 640 + off * gap, y: 714 + off * off * 1.3, rot: off * 0.03, s: 0.8, gap } : { card, x: 640 + off * gap, y: 44 - off * off * 0.5, rot: -off * 0.04, s: 0.56, gap }; });
+	const hand = S.b.sides[key].hand, n = hand.length, P = key === 'P', gap = P ? Math.min(96, 672 / Math.max(1, n)) : Math.min(50, 420 / Math.max(1, n));
+	return hand.map((card, i) => { const off = i - (n - 1) / 2; return P ? { card, x: 666 + off * gap, y: 714 + off * off * 1.3, rot: off * 0.03, s: 0.87, gap } : { card, x: 640 + off * gap, y: 44 - off * off * 0.5, rot: -off * 0.04, s: 0.56, gap }; });
 }
 const handTarget = (key, card) => { const h = handSlots(key).find((x) => x.card === card); return h ? [h.x, h.y, h.rot] : [640, key === 'P' ? 714 : 44, 0]; };
 const handFrom = (card, side) => S.handPos.get(card.uid) ?? [640, side === 'P' ? 714 : 34];
@@ -351,7 +351,7 @@ function plate(g, key) {
 	const hy = y + (P ? 52 : 60), hp = Math.max(0, S.thp[key]), ey = y + (P ? 114 : 92), r = P ? 11 : 8, x0 = x + (P ? 26 : 76);
 	bar(g, x + 16, hy, w - 120, 18, hp / s.maxHp, hp / s.maxHp > 0.35 ? '#ff5a6a' : '#ff2a2a', '#8a1a2a');
 	text(g, 'LIFE', x + 22, hy + 10, 13, '#fff', L);
-	text(g, `${hp}/${s.maxHp}`, x + w - 16, hy + 10, 22, '#fff', { al: 'right', wt: 900, font: SERIF, lw: 4 });
+	text(g, `${hp}/${s.maxHp}`, x + w - 16, hy + 8, 30, '#fff', { al: 'right', wt: 900, font: SERIF, lw: 5 });
 	text(g, P ? 'ENERGY BANK' : 'BANK', x + 16, P ? y + 82 : ey, P ? 14 : 13, '#7ff6ff', L);
 	for (let i = 0; i < 10; i++) {
 		const on = i < s.energy;
@@ -373,7 +373,7 @@ function piles(g, key) {
 function hands(g) {
 	const b = S.b, mine = b.active === 'P' && !S.busy, list = handSlots('P');
 	for (const h of handSlots('E')) { S.handPos.set(h.card.uid, [h.x, h.y]); if (S.arrived.has(h.card)) drawCard(g, h.card, h.x, h.y, h.s, { faceDown: true, rot: h.rot }); }
-	text(g, `${b.sides.E.hand.length} CARDS`, 420, 44, 17, '#ffd8c8', { wt: 900, lw: 4 });
+	text(g, `${b.sides.E.hand.length} CARDS`, 412, 44, 23, '#fff', { wt: 900, lw: 6 });
 	let hot = -1;
 	list.forEach((h, i) => {
 		S.handPos.set(h.card.uid, [h.x, h.y]);

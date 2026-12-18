@@ -18,7 +18,7 @@ function artWindow(g, h, stops) {
 }
 function plate(g, name, edge, y) {
 	rrect(g, 10, y, CARD_W - 20, 16, 4); fill(g, grad(g, 0, y, 0, y + 16, ['#2c2140', '#0e0916'])); stroke(g, rgba(edge, 0.9), 1);
-	text(g, name, 60, y + 8.5, 11.5, '#fff', { maxW: CARD_W - 28 });
+	text(g, name, 60, y + 8.5, 13, '#fff', { maxW: CARD_W - 28 });
 }
 
 function paintMonster(g, c, live) {
@@ -39,12 +39,12 @@ function paintMonster(g, c, live) {
 	rrect(g, 9, 9, CARD_W - 18, ah, 6); stroke(g, L ? grad(g, 0, 9, CARD_W, ah, PRISM) : rgba(tier.frame[0], 0.85), L ? 2.5 : 1.5);
 	if (L) { g.beginPath(); [[42, 16], [44, 3], [52, 10], [60, 1], [68, 10], [76, 3], [78, 16]].forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); fill(g, grad(g, 0, 1, 0, 16, ['#fff8d0', '#f0b72e', '#8a5a06'])); stroke(g, INK, 1.2); }
 	plate(g, c.name, tier.frame[1], 101);
-	statBadge(g, 'atk', c.atk, 24, 140, 15);
-	statBadge(g, 'hp', c.hp, CARD_W - 24, 141, 15);
-	text(g, `DEF ${c.def}`, 60, 131, 10.5, '#d9d2e6', { wt: 700 });
-	text(g, `SPD ${c.spd}`, 60, 145, 10.5, '#d9d2e6', { wt: 700 });
-	text(g, `${c.tier} · Lv${c.lv}`, 60, 158, 9.5, tier.glow);
-	costGem(g, c.cost, 16, 16, 14, live);
+	statBadge(g, 'atk', c.atk, 25, 140, 18);
+	statBadge(g, 'hp', c.hp, CARD_W - 25, 141, 18);
+	text(g, `DEF ${c.def}`, 60, 131, 11, '#f4efff', { wt: 800 });
+	text(g, `SPD ${c.spd}`, 60, 145, 11, '#f4efff', { wt: 800 });
+	text(g, `${c.tier} · Lv${c.lv}`, 60, 159, 10, tier.glow);
+	costGem(g, c.cost, 18, 18, 17, live);
 	elementBadge(g, c.el, CARD_W - 16, 16, 11.5);
 }
 function paintMagic(g, c, live) {
@@ -56,15 +56,15 @@ function paintMagic(g, c, live) {
 	magicIcon(g, c.magic.icon, 60, cy, 24, '#ffffff');
 	g.restore();
 	plate(g, c.name, MAGIC_FRAME[1], ah + 11);
-	g.font = `600 10px ${SANS}`;
+	g.font = `700 11px ${SANS}`;
 	for (const w of c.magic.text.split(' ')) {
 		const next = (lines.at(-1) + ' ' + w).trim();
-		if (g.measureText(next).width > 96 && lines.at(-1)) lines.push(w);
+		if (g.measureText(next).width > 98 && lines.at(-1)) lines.push(w);
 		else lines[lines.length - 1] = next;
 	}
-	lines.slice(0, 3).forEach((ln, i) => text(g, ln, 60, 118 + i * 12.5, 10, '#e6fff9', { wt: 600 }));
-	text(g, 'MAGIC · BURNS', 60, 157, 9, '#7af7e0');
-	costGem(g, c.cost, 16, 16, 14, live);
+	lines.slice(0, 3).forEach((ln, i) => text(g, ln, 60, 117 + i * 13, 11, '#fff', { wt: 700 }));
+	text(g, 'MAGIC · BURNS', 60, 158, 9.5, '#7af7e0');
+	costGem(g, c.cost, 18, 18, 17, live);
 }
 function paintBack(g) {
 	frame(g, ['#ffe9a8', '#b8862a', '#4a3008']);
