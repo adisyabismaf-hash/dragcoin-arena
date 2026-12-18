@@ -1,5 +1,5 @@
 // Dev-only screenshot staging. tools/serve.ts serves this file at /tools/stage.js next to game/, and tools/shoot.ts
-// imports it into a page opened with ?shot=cover|victory|defeat|bag|title|scene&seed=N. It builds a real game state, runs the
+// imports it into a page opened with ?shot=cover|victory|lost|defeat|bag|title|scene&seed=N. It builds a real game state, runs the
 // game's own rules and animation code on a fixed 60 fps clock, stops on the chosen frame and sets
 // window.__SHOT_READY. Imports use the dev server's absolute paths, so they share the page's game modules.
 import { app } from '/src/core.js';
@@ -66,6 +66,33 @@ const SHOTS = {
     Object.assign(p.stars, { thunder: 3, earth: 2 });
     const lost = p.cards.filter((c) => !c.magic).slice(0, 3).map((c) => c.uid);
     app.go('result', { res: applyBattleResult(p, foe, { winner: 'E', turns: 9, hpLeft: 0, lost, captured: [], switches: { P: 1, E: 3 } }, seed), outcome: null, foe, theme: 'THUNDER' });
+    await advance(1.5);
+  },
+  // Defeat inside the arena at the Thunder Stadium: both hands, the rival's monster finds the open middle lane and
+  // the real rules take your trainer to 0, so the game's own DEFEAT banner plays over the table.
+  async lost(seed, advance) {
+    app.p = newProfile(seed);
+    setup(foeOf(NODE.thunder), seed, { player: { name: 'You', deck: specs(['Sparkit', 'Pebblet', 'Breezlet', 'Puddlop', 'Emberkit', 'Brinekit', 'Cragkit', 'Gustling', 'Ashpup', 'Tidepup', 'Featherpip', 'Mistmole'], 4) }, instant: true });
+    const b = S.b, P = b.sides.P, E = b.sides.E, striker = mon('Arclion', 5, 'E', 'static');
+    const place = (side, slot, m) => { m.sick = false; b.sides[side].slots[slot] = S.view[side][slot] = m; };
+    b.active = 'E';
+    b.turn = 8;
+    [[0, 'Pebblet'], [2, 'Emberkit'], [3, 'Puddlop']].forEach(([i, n]) => place('P', i, mon(n, 4, 'P')));
+    [[0, 'Joltjay'], [1, striker], [2, 'Sparkit'], [4, 'Staticat']].forEach(([i, m]) => place('E', i, typeof m === 'string' ? mon(m, 5, 'E', 'static') : m));
+    P.slots[0].hp -= 5;
+    P.hand = P.hand.slice(0, 5);
+    E.hand = E.hand.slice(0, 4);
+    for (const c of [...P.hand, ...E.hand]) S.arrived.add(c);
+    P.energy = 2;
+    E.energy = 3;
+    P.hp = S.thp.P = 3;
+    E.hp = S.thp.E = 19;
+    b.captures = { P: 1, E: 3 };
+    E.intent = 'Going for the open lane';
+    app.scene = app.scenes.battle;
+    await advance(0.4);
+    resolveAttack(b, striker);
+    playEvents();
     await advance(1.5);
   },
   // Bag > Encyclopedia mid-run: the victory profile's 38 species owned, rivals' decks seen, real pity counters.
