@@ -30,7 +30,7 @@ Controls: mouse to pick a card and its target, Space or Enter to end the turn, E
 - 100 monsters (per element: 10 R, 6 SR, 3 SSR, 1 Legendary), each with a hidden ability you unlock in Training.
 - An overworld with five stadiums. Each owner plays one stadium rule. Win their badges to face the Grand Champion in the Main Hall.
 - Lose a road duel and that road is chained shut (PATH BLOCKED) until you use a Trail Pass.
-- Dragcoin: buy potions, gear and magic in the Bazaar, or try the summon gate (pity counters are saved).
+- Dragcoin: buy potions, gear and magic in The Dragon's Hoard, or try the summon gate (pity counters are saved).
 - Training: EXP, hidden abilities, merging duplicates, gear, and your 12-card deck.
 - Three save slots plus an autosave, with .json export and import. Nothing leaves your machine.
 

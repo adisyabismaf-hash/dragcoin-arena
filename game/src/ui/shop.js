@@ -1,4 +1,4 @@
-// The Bazaar (items, selling) and the summon gate (1x 100, 10x 900, pity shown).
+// The Dragon's Hoard (items, selling) and the summon gate (1x 100, 10x 900, pity shown).
 import { app } from '../app.js';
 import { clock } from '../core/tween.js';
 import { MAGIC } from '../data/magic.js';
@@ -106,8 +106,8 @@ export const shopScene = {
     drawArena(g, 'FIRE', clock.t, 0, 0, 0.1);
     g.fillStyle = 'rgba(12,6,22,0.5)';
     g.fillRect(0, 0, W, H);
-    topBar(g, 'DRAGCOIN BAZAAR', W);
-    [['bazaar', 'BAZAAR'], ['gate', 'SUMMON'], ['sell', 'SELL']].forEach(([id, label], i) => button(g, label, 40 + i * 190, 82, 176, 46, () => { tab = id; }, { primary: tab === id }));
+    topBar(g, "THE DRAGON'S HOARD", W);
+    [['bazaar', 'SUPPLIES'], ['gate', 'SUMMON'], ['sell', 'SELL']].forEach(([id, label], i) => button(g, label, 40 + i * 190, 82, 176, 46, () => { tab = id; }, { primary: tab === id }));
     button(g, 'BACK TO MAP', 1060, 82, 180, 46, () => app.go('map'));
     (tab === 'bazaar' ? bazaar : tab === 'gate' ? gate : selling)(g);
     drawFinish(g, 0.5);

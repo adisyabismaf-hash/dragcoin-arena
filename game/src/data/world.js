@@ -1,4 +1,4 @@
-// The overworld: Main Hall, five stadiums, Training, the Bazaar and road duels (a lost road duel blocks the road).
+// The overworld: Main Hall, five stadiums, Training, the Dragon's Hoard and road duels (a lost road duel blocks the road).
 import { ELEMENTS, counterCover } from './elements.js';
 import { MONSTERS } from './monsters.js';
 import { MAGIC } from './magic.js';
@@ -21,7 +21,7 @@ const stadium = (el, lv, owner, rule, x, y, links) => ({ id: el.toLowerCase(), k
 export const NODES = [
   { id: 'hall', kind: 'hall', name: 'Main Hall', x: 640, y: 440, links: ['training', 'shop', 'd1', 'd3', 'd5', 'd7', 'd9'], final: { name: 'Grand Champion Aurex', el: 'FIRE', lv: 20, rule: 'crown', tier: 'champion' } },
   { id: 'training', kind: 'training', name: 'Training Grounds', x: 285, y: 675, links: ['hall'] },
-  { id: 'shop', kind: 'shop', name: 'Dragcoin Bazaar', x: 995, y: 675, links: ['hall'] },
+  { id: 'shop', kind: 'shop', name: "The Dragon's Hoard", x: 995, y: 675, links: ['hall'] },
   duel('d1', 'small', 'Rookie Pell', 'THUNDER', 2, 405, 440, 'hall thunder'),
   stadium('THUNDER', 4, 'Volt Marshal Ione', 'static', 170, 430, 'd1 d2'),
   duel('d2', 'trainer', 'Ace Corvin', 'EARTH', 6, 205, 290, 'thunder earth'),

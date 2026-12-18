@@ -27,7 +27,7 @@ function monsterPanel(g, p, c) {
   button(g, `TRAIN · ${PRICES.train} → +${PRICES.trainExp} EXP`, 780, 470, 440, 50, () => done(train(p, c.uid), `${sp.name} trained`), { disabled: p.coins < PRICES.train || c.lv >= 30 });
   button(g, c.hidden ? 'ABILITY UNLOCKED' : `UNLOCK ABILITY · ${HIDDEN_PRICE[sp.tier]}`, 780, 530, 440, 50, () => done(unlockHidden(p, c.uid), `${ab.name} unlocked`), { disabled: c.hidden || p.coins < HIDDEN_PRICE[sp.tier] });
   button(g, `MERGE DUPLICATE (${dupes}) → +2 LV`, 780, 590, 440, 50, () => done(merge(p, c.uid), `${sp.name} grows stronger`), { disabled: !dupes });
-  button(g, owned.length ? `EQUIP ${GEAR[owned[0]].name.toUpperCase()}` : 'NO GEAR (BAZAAR)', 780, 650, 440, 50, () => done(equip(p, c.uid, owned[0]), 'Equipped'), { disabled: !owned.length });
+  button(g, owned.length ? `EQUIP ${GEAR[owned[0]].name.toUpperCase()}` : "NO GEAR (DRAGON'S HOARD)", 780, 650, 440, 50, () => done(equip(p, c.uid, owned[0]), 'Equipped'), { disabled: !owned.length });
 }
 
 export const trainingScene = {

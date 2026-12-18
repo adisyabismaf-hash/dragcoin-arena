@@ -1,4 +1,4 @@
-// Dragcoin sinks: the Bazaar, the summon gate (gacha with two saved pity counters) and Training.
+// Dragcoin sinks: the Dragon's Hoard, the summon gate (gacha with two saved pity counters) and Training.
 import { MONSTERS } from '../data/monsters.js';
 import { MAGIC_BY_ID } from '../data/magic.js';
 import { makeRng } from '../core/rng.js';
@@ -35,7 +35,7 @@ export function buy(p, item) {
 export function usePotion(p) {
   const fainted = p.cards.filter((c) => c.fainted);
   if (!fainted.length) return fail('Nobody has fainted');
-  if (!p.potions) return fail('No potions: buy one at the Bazaar');
+  if (!p.potions) return fail("No potions: buy one at the Dragon's Hoard");
   p.potions--;
   for (const c of fainted) c.fainted = false;
   return done({ healed: fainted.length });
@@ -43,7 +43,7 @@ export function usePotion(p) {
 
 export function usePass(p, nodeId) {
   if (!p.blocked[nodeId]) return fail('That road is open');
-  if (!p.passes) return fail('No Trail Pass: buy one at the Bazaar');
+  if (!p.passes) return fail("No Trail Pass: buy one at the Dragon's Hoard");
   p.passes--;
   delete p.blocked[nodeId];
   return done();

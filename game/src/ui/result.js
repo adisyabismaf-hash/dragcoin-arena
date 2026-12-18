@@ -133,7 +133,7 @@ function defeat(g) {
     burst('star', 640, 380, 30, { color: '#7dff9a', speed: 300, size: 10 });
     say(`${r.healed} monster(s) healed`);
   }, { color: '#2a8a5a' });
-  button(g, 'BAZAAR', 560, 660, 180, 58, () => app.go('shop'));
+  button(g, 'THE HOARD', 560, 660, 180, 58, () => app.go('shop'));
   button(g, 'MAP', 760, 660, 220, 58, () => app.go('map'), { primary: true });
   drawFinish(g, 0.8);
 }
