@@ -9,8 +9,7 @@ import { newProfile, applyBattleResult } from '/src/meta.js';
 import { seedParticles } from '/src/gfx/fx.js';
 import { SERIF, text, panel } from '/src/gfx/paint.js';
 import { setup, playEvents, S } from '/src/ui/battle.js';
-import { logo } from '/src/ui/widgets.js';
-import { FOOTER, HOOK } from '/src/ui/title.js';
+import { logo, FOOTER, HOOK } from '/src/ui/scenes.js';
 
 const mon = (name, lv, side, rule) => makeMonster({ id: byName(name).id, lv }, side, rule);
 const specs = (names, lv) => names.map((n) => ({ id: byName(n).id, lv }));
