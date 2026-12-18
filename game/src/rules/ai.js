@@ -5,7 +5,6 @@ import { elementMultiplier as mul } from '../data.js';
 const worth = (m) => m.atk * 1.6 + m.hp * 0.55 + m.def * 0.9 + m.spd * 0.2 + (m.tier === 'L' ? 20 : m.tier === 'SSR' ? 10 : 0);
 const facing = (side, lane) => side.slots[lane] ?? side.slots[lane + 3];
 
-// Next clash's strikes, for the intent arrows.
 export const predictStrikes = (b, key) => onBoard(b, key).filter((m) => !m.token && m.atk > 0).map((m) => {
 	const aim = targetOf(b, m), { dmg, mult } = strikeDamage(m, aim.kind === 'monster' ? aim.card : null);
 	return { attacker: m, aim, dmg: m.status.frozen ? 0 : dmg, mult, frozen: m.status.frozen > 0 };
@@ -53,7 +52,6 @@ export function chooseAction(b, key) {
 	const s = b.sides[key], foe = b.sides[other(key)];
 	const danger = predictStrikes(b, other(key)).filter((p) => p.aim.kind === 'trainer').reduce((sum, p) => sum + p.dmg, 0);
 	const pressed = danger >= 4 || s.hp - danger <= s.maxHp * 0.45;
-	// The dearest monster it can reach within the bank cap.
 	const big = s.hand.filter((c) => c.kind === 'monster' && c.cost >= 5 && c.cost <= RULES.energyCap).sort((x, y) => y.cost - x.cost)[0];
 	const reserve = pressed || !big || big.cost <= s.energy ? 0 : Math.min(s.energy, Math.max(0, big.cost - RULES.energyPerTurn));
 	let best = null;

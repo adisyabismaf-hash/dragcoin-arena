@@ -1,4 +1,3 @@
-// Monster rigs: six spline body plans with gradient, rim light and outline. They breathe, blink, lunge and recoil.
 import { ELEMENT_STYLE } from '../data.js';
 import { TAU, shade, mix, rgba, smoothPath, glow, glyph, grad, circle, fill, stroke, poly } from './paint.js';
 
@@ -7,7 +6,6 @@ const IRIS = { WATER: '#ffcf3a', FIRE: '#ffe14a', WIND: '#ff8a3a', EARTH: '#58e6
 const HORN = { WATER: '#e8fbff', FIRE: '#2a1410', WIND: '#f4ffe0', EARTH: '#efe2c2', THUNDER: '#fff4b8' };
 const ell = (cx, cy, rx, ry, n = 10, wob = 0, ph = 0) => Array.from({ length: n }, (_, i) => { const a = (i / n) * TAU, w = 1 + Math.sin(a * 3 + ph) * wob; return [cx + Math.cos(a) * rx * w, cy + Math.sin(a) * ry * w]; });
 
-// n points along a Catmull-Rom spline through ctrl.
 function along(ctrl, n) {
 	const m = ctrl.length;
 	return Array.from({ length: n }, (_, i) => {
@@ -17,7 +15,6 @@ function along(ctrl, n) {
 		return [cr(0), cr(1)];
 	});
 }
-// Outline of a tube around a spine; r(u) is its radius, u 0..1.
 function tube(pts, r) {
 	const left = [], right = [], n = pts.length - 1;
 	pts.forEach((p, i) => {
@@ -28,7 +25,6 @@ function tube(pts, r) {
 	return [...left, ...right];
 }
 
-// One part: top-lit gradient, rim light, outline.
 function part(g, k, pts, color, o = {}) {
 	const ys = pts.map((p) => p[1]), path = () => { g.beginPath(); smoothPath(g, pts); };
 	path();
@@ -68,7 +64,6 @@ function spikes(g, k, from, to, count, h = 9) {
 	for (let i = 0; i < count; i++) { const u = (i + 0.5) / count, x = from[0] + (to[0] - from[0]) * u, y = from[1] + (to[1] - from[1]) * u; part(g, k, [[x - 5, y + 2], [x - 1, y - h], [x + 4, y + 2]], k.accent, NO_RIM); }
 }
 
-// The element worn on the body.
 function elementMark(g, k, x, y, s) {
 	if (k.white) return;
 	const t = k.t, id = k.sp.id;
@@ -110,7 +105,6 @@ function featherFan(g, k, [sx, sy], flap, count, len, color) {
 	g.restore();
 }
 
-// Body plans, back to front, 100 units tall, feet at y = 0, facing right.
 const PLANS = {
 	drake(g, k) {
 		const sw = Math.sin(k.t * 2.1) * 6, tail = along([[-24, -34], [-50, -30 + sw * 0.4], [-70, -42 + sw], [-82, -62 + sw]], 10);
@@ -223,7 +217,6 @@ function kit(sp, t, st) {
 	};
 }
 
-// st: t (seconds), face (1 right, -1 left), lean (-1 wind-up .. 1 lunge), flash (0..1 white), alpha, gray, noShadow
 export function drawCreature(g, sp, x, y, scale, st = {}) {
 	const t = st.t ?? 0, face = st.face ?? 1, lean = st.lean ?? 0, k = kit(sp, t, st), br = Math.sin(t * 2.3 + sp.id), size = TIER_SIZE[sp.tier] * (0.95 + sp.look.size * 0.1) * scale;
 	g.save();
@@ -237,7 +230,6 @@ export function drawCreature(g, sp, x, y, scale, st = {}) {
 	g.scale(1 - br * 0.012, 1 + br * 0.018);
 	g.globalAlpha = k.alpha;
 	PLANS[sp.body](g, k);
-	// Legendaries shine: a halo and orbiting glints.
 	if (sp.tier === 'L' && !st.gray) {
 		g.save();
 		g.globalCompositeOperation = 'lighter';

@@ -1,114 +1,15 @@
-// Shared widgets, then the scenes: title, map, Main Hall, Hoard, Training, result.
-import { app, clock, pointer, zone, over, latestSlot, readSlot, SLOTS, slotInfo, writeSlot, exportFile, importFile } from '../core.js';
-import { MONSTERS, MONSTER_COUNT, LEGENDARY_COUNT, LEGEND_TITLES, ELEMENTS, ELEMENT_STYLE, MAGIC, MAGIC_COUNT, STADIUM_COUNT, NODES, NODE, STADIUM_RULES, STAR_RULES, TIER_STYLE, ABILITIES, foeOf, monsterExpToNext } from '../data.js';
+// Scenes: title, world map, Main Hall, The Dragon's Hoard, Training, result.
+import { app, clock, pointer, zone, over, latestSlot, readSlot } from '../core.js';
+import { MONSTERS, MONSTER_COUNT, LEGEND_TITLES, ELEMENT_STYLE, MAGIC, NODES, NODE, STADIUM_RULES, STAR_RULES, TIER_STYLE, ABILITIES, foeOf, monsterExpToNext } from '../data.js';
 import { newProfile, reachable, finalOpen, usePass, usePotion, leaderboard, badgeCount, expToNext, capacityAt, toggleDeck, DECK_MAX, GEAR, PRICES, HIDDEN_PRICE, GACHA, buy, summon, sell, sellPrice, train, unlockHidden, merge, equip } from '../meta.js';
-import { makeMonster, makeMagic } from '../rules/battle.js';
+import { makeMagic } from '../rules/battle.js';
 import { drawArena, drawArenaFront, drawMapLand, drawFinish, motes, godRays, W, H } from '../gfx/backdrop.js';
 import { drawCreature } from '../gfx/creature.js';
 import { drawCard, coinEmblem } from '../gfx/cards.js';
 import { burst, ring, confetti, coinShower, banner, flash } from '../gfx/fx.js';
-import { SERIF, SANS, GOLD, TAU, text, panel, bar, glow, grad, rgba, shade, rrect, circle, fill, stroke, star, elementBadge } from '../gfx/paint.js';
+import { SERIF, GOLD, TAU, text, panel, bar, glow, grad, rgba, shade, rrect, circle, fill, stroke, star, elementBadge } from '../gfx/paint.js';
+import { button, say, logo, topBar, cardView, collectionGrid, slotsPanel, drawSlotsPanel, FOOTER, HOOK } from './widgets.js';
 
-export function button(g, label, x, y, w, h, fn, o = {}) {
-	const off = !!o.disabled, hot = !off && over(x, y, w, h), base = o.color ?? (o.primary ? '#e3a12a' : '#3d2b5e');
-	if (!off) zone(x, y, w, h, fn);
-	g.save();
-	g.translate(0, hot && pointer.down ? 2 : 0);
-	g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = 12; g.shadowOffsetY = 4;
-	rrect(g, x, y, w, h, Math.min(16, h / 2.4));
-	fill(g, off ? '#38323f' : grad(g, 0, y, 0, y + h, [shade(base, hot ? 0.5 : 0.3), shade(base, hot ? 0.12 : 0), shade(base, -0.45)]));
-	g.shadowColor = 'transparent';
-	stroke(g, off ? '#57506a' : hot ? '#fff4cc' : o.primary ? '#ffe7a0' : rgba(GOLD, 0.65));
-	text(g, label, x + w / 2, y + h / 2 + 1, o.size ?? Math.min(24, h * 0.44), off ? '#8b849a' : o.primary ? '#2a1404' : '#fff3d6', { font: SERIF, maxW: w - 14 });
-	g.restore();
-	return hot;
-}
-
-const toast = { msg: '', t0: -99 };
-export const say = (msg) => { toast.msg = msg; toast.t0 = clock.t; };
-export function drawToast(g, W) {
-	const k = clock.t - toast.t0;
-	if (k > 2.6 || !toast.msg) return;
-	g.save();
-	g.globalAlpha = k > 2.2 ? (2.6 - k) / 0.4 : 1;
-	g.font = `700 22px ${SANS}`;
-	const w = g.measureText(toast.msg).width + 50;
-	panel(g, W / 2 - w / 2, 84, w, 44, 22, 0.85);
-	text(g, toast.msg, W / 2, 107, 22, '#fff4d8', { wt: 700 });
-	g.restore();
-}
-export function logo(g, x, y, s = 1) {
-	const gold = g.createLinearGradient(0, -50, 0, 50);
-	[[0, '#fff8d8'], [0.45, '#ffd25a'], [0.55, '#d78a16'], [1, '#ffe08a']].forEach(([o, c]) => gold.addColorStop(o, c));
-	g.save(); g.translate(x, y); g.scale(s, s);
-	glow(g, 0, 0, 260, '#ffb347', 0.3);
-	text(g, 'DRAGCOIN', 0, 0, 104, gold, { wt: 900, font: SERIF, lw: 12, sc: '#2a1206', glow: 30, gc: 'rgba(255,190,80,0.9)' });
-	text(g, 'A  R  E  N  A', 0, 70, 44, '#fff1cc', { font: SERIF, lw: 8, sc: '#2a1206', glow: 18, gc: 'rgba(255,160,60,0.8)' });
-	g.restore();
-}
-export function coinCount(g, n, x, y, size = 22) {
-	coinEmblem(g, x, y, size * 0.62);
-	text(g, String(n), x + size * 0.9, y + 1, size, '#ffe6a0', { al: 'left', font: SERIF });
-}
-export function topBar(g, title, W) {
-	const p = app.p, x0 = 330, L = { al: 'left' };
-	g.fillStyle = grad(g, 0, 0, 0, 70, ['rgba(12,6,24,0.92)', 'rgba(12,6,24,0.55)']); g.fillRect(0, 0, W, 68);
-	g.fillStyle = rgba(GOLD, 0.6); g.fillRect(0, 67, W, 2);
-	text(g, title, 24, 34, 30, '#ffe7a0', { al: 'left', wt: 900, font: SERIF, lw: 5, sc: '#1a0a06' });
-	circle(g, x0, 34, 24); fill(g, '#5a2a8a'); stroke(g, GOLD, 3);
-	text(g, `${p.level}`, x0, 35, 24, '#fff', { wt: 900, font: SERIF });
-	text(g, 'TRAINER LV', x0 + 34, 22, 13, '#d9c8ff', L);
-	bar(g, x0 + 34, 34, 150, 12, p.level >= 21 ? 1 : p.exp / expToNext(p.level), '#7de0ff', '#3a7cff');
-	text(g, `CARDS ${p.cards.length}/${capacityAt(p.level)}`, x0 + 210, 34, 19, '#e8e0ff', L);
-	coinCount(g, p.coins, x0 + 380, 34, 24);
-	text(g, `♥ ${p.potions} POTIONS   ❖ ${p.passes} PASSES   ★ ${badgeCount(p)}/5 BADGES`, x0 + 500, 34, 18, '#f3e6ff', { al: 'left', wt: 700 });
-}
-
-const views = new Map();
-export function cardView(c) {
-	const key = `${c.uid}:${c.lv}:${c.acc}:${c.hidden}:${c.fainted}`;
-	if (!views.has(key)) {
-		const v = c.magic ? makeMagic(c.magic, 'P', c.uid) : makeMonster({ id: c.id, lv: c.lv, acc: c.acc ? GEAR[c.acc] : null, hidden: c.hidden, fainted: c.fainted }, 'P');
-		views.set(key, Object.assign(v, { uid: c.uid }));
-	}
-	return views.get(key);
-}
-export function collectionGrid(g, x, y, pick, selUid) {
-	const p = app.p, tag = { wt: 900, lw: 3 };
-	p.cards.forEach((c, i) => {
-		const cx = x + (i % 10) * 66 + 33, cy = y + Math.floor(i / 10) * 96 + 46;
-		zone(cx - 30, cy - 42, 60, 84, () => pick(c));
-		drawCard(g, cardView(c), cx, cy - (over(cx - 30, cy - 42, 60, 84) ? 5 : 0), 0.5, { t: clock.t, selected: c.uid === selUid, live: true, dim: c.fainted ? 0.5 : 0 });
-		if (p.deck.includes(c.uid)) text(g, 'DECK', cx, cy + 46, 11, '#9dffb0', tag);
-		if (c.fainted) text(g, 'FAINTED', cx, cy, 11, '#ff9a9a', tag);
-	});
-}
-
-export const slotsPanel = { open: null };
-const enterMap = (p, msg) => { app.p = p; slotsPanel.open = null; app.go('map'); say(msg); };
-export function drawSlotsPanel(g, W, H) {
-	const mode = slotsPanel.open, x = W / 2 - 330, y = 170;
-	if (!mode) return;
-	g.fillStyle = 'rgba(5,2,12,0.7)'; g.fillRect(0, 0, W, H);
-	zone(0, 0, W, H, () => {});
-	panel(g, x, y, 660, 460, 18, 0.92);
-	text(g, mode === 'save' ? 'SAVE YOUR JOURNEY' : 'LOAD A JOURNEY', W / 2, y + 44, 34, '#ffe7a0', { wt: 900, font: SERIF });
-	SLOTS.forEach((slot, i) => {
-		const info = slotInfo(slot), ry = y + 86 + i * 72;
-		rrect(g, x + 30, ry, 600, 60, 12); fill(g, 'rgba(255,255,255,0.06)');
-		text(g, slot === 'auto' ? 'AUTOSAVE' : `SLOT ${slot}`, x + 50, ry + 30, 22, '#ffd98a', { al: 'left', wt: 900, font: SERIF });
-		text(g, info ? `Lv ${info.level} · ${info.coins} coins · ${info.badges} badges · ${info.at}` : 'empty', x + 190, ry + 30, 17, info ? '#efe6ff' : '#8c84a0', { al: 'left', wt: 600 });
-		if (mode === 'load') button(g, 'LOAD', x + 510, ry + 10, 100, 40, () => enterMap(readSlot(slot), 'Journey loaded'), { disabled: !info });
-		else if (slot !== 'auto') button(g, 'SAVE', x + 510, ry + 10, 100, 40, () => say(writeSlot(slot, app.p) ? `Saved to slot ${slot}` : 'Could not save'));
-	});
-	if (mode === 'save') button(g, 'EXPORT .JSON', x + 30, y + 390, 200, 46, () => exportFile(app.p));
-	else button(g, 'IMPORT .JSON', x + 30, y + 390, 200, 46, async () => { const p = await importFile(); if (p) enterMap(p, 'Journey imported'); else say('That file is not a Dragcoin Arena save'); });
-	button(g, 'CLOSE', x + 470, y + 390, 160, 46, () => { slotsPanel.open = null; }, { primary: true });
-}
-
-// Title screen; the footer counts from the data.
-export const FOOTER = `${MONSTER_COUNT} MONSTERS · ${ELEMENTS.length} ELEMENTS · ${MAGIC_COUNT} MAGIC CARDS · ${STADIUM_COUNT} STADIUMS · ${LEGENDARY_COUNT} LEGENDARIES`;
-export const HOOK = 'Every monster that falls joins the side that beat it.';
 const LEGENDS = MONSTERS.filter((m) => m.tier === 'L');
 const STAND = [[250, 640, 1.05, 1], [445, 600, 0.95, 1], [640, 662, 1.3, 1], [835, 600, 0.95, -1], [1030, 640, 1.05, -1]];
 
@@ -240,7 +141,6 @@ export const mapScene = {
 	},
 };
 
-// Main Hall: leaderboard and the final (all five badges).
 const hallHead = (g, str, y, size = 28) => text(g, str, 960, y, size, '#ffe7a0', { wt: 900, font: SERIF });
 export const hallScene = {
 	draw(g) {
@@ -272,7 +172,6 @@ export const hallScene = {
 	},
 };
 
-// The Dragon's Hoard: supplies, magic, summon gate, selling.
 let tab = 'bazaar', pulled = null, pickSell = null;
 const magicViews = MAGIC.map((m) => makeMagic(m.id, 'P'));
 const did = (r, msg) => say(r.ok ? msg : r.why);
@@ -365,7 +264,6 @@ export const shopScene = {
 	},
 };
 
-// Training: EXP, hidden abilities, merging, gear, the deck.
 let selUid = null;
 const done = (r, msg) => { say(r.ok ? msg : r.why); if (r.ok) burst('star', 1000, 330, 24, { color: '#ffe27a', speed: 260, size: 9 }); };
 function monsterPanel(g, p, c) {
@@ -407,7 +305,6 @@ export const trainingScene = {
 	},
 };
 
-// Result: VICTORY (rewards, stars, captures, roads) or DEFEAT (fainted, PATH BLOCKED).
 let R = null;
 export const resultScene = {
 	enter(arg) {
@@ -435,9 +332,22 @@ function stars(g, x, y, n, k) {
 		g.restore();
 	}
 }
+// The first capture's sheet: stats, ability and the collection count.
+function captureSheet(g, p, c) {
+	const v = cardView(c), ts = TIER_STYLE[v.tier], ab = ABILITIES[v.sp.ability], have = new Set(p.cards.filter((x) => !x.magic).map((x) => x.id)).size, L = (s, y, size, col, o = {}) => text(g, s, 706, y, size, col, { al: 'left', wt: 700, maxW: 450, ...o });
+	rrect(g, 686, 414, 480, 236, 12); fill(g, 'rgba(10,5,20,0.6)'); stroke(g, rgba(ts.glow, 0.7), 2);
+	elementBadge(g, v.el, 724, 446, 18);
+	text(g, v.name.toUpperCase(), 752, 446, 30, '#fff1d8', { al: 'left', wt: 900, font: SERIF, lw: 5 });
+	L(`${ts.name} · ${v.el} · Lv ${v.lv} · cost ${v.cost}`, 480, 15, ts.glow, { wt: 900 });
+	[['ATK', v.atk], ['DEF', v.def], ['SPD', v.spd], ['HP', v.maxHp]].forEach(([k, n], i) => { text(g, k, 742 + i * 108, 510, 13, GOLD, { wt: 900 }); text(g, String(n), 742 + i * 108, 540, 32, '#fff', { wt: 900, font: SERIF }); });
+	L(`ABILITY · ${ab.name}${v.ability ? '' : ' (unlock in Training)'}`, 578, 16, '#9dffb0', { wt: 900 });
+	L(ab.text, 600, 14, '#d8d0e8');
+	L(`COLLECTION ${have}/${MONSTER_COUNT}`, 632, 17, '#ffe7a0', { wt: 900 });
+	bar(g, 916, 625, 230, 14, have / MONSTER_COUNT, '#ffe58a', '#c88a10');
+}
 function victory(g) {
 	const { res, foe } = R, t = clock.t, k = t - R.t0, p = app.p, stadium = NODE[foe.nodeId].kind === 'stadium', grow = Math.min(1, k / 1.2);
-	const n = Math.min(6, res.newCards.length), big = (c, sc) => ({ wt: 900, font: SERIF, lw: 6, sc });
+	const n = Math.min(3, res.newCards.length), big = (c, sc) => ({ wt: 900, font: SERIF, lw: 6, sc });
 	drawArena(g, R.theme, t, 0, 0, 0.6, 1);
 	g.fillStyle = 'rgba(14,6,26,0.45)'; g.fillRect(0, 0, W, H);
 	godRays(g, 640, 128, '#ffd27a', t * 3, 18, 520, 0.24);
@@ -446,19 +356,21 @@ function victory(g) {
 	coinEmblem(g, 268, 318, 36);
 	text(g, `+${Math.round(res.coins * grow)}`, 420, 318, 56, '#ffe6a0', big('#2a1206'));
 	text(g, `${p.coins} in your purse`, 350, 366, 15, '#e8dcff', { wt: 700 });
-	text(g, `+${Math.round(res.exp * grow)} EXP`, 690, 306, 44, '#9ff0ff', big('#08121a'));
-	bar(g, 570, 338, 240, 14, p.level >= 21 ? 1 : (p.exp / expToNext(p.level)) * Math.min(1, k / 1.4), '#7de0ff', '#3a7cff');
-	text(g, res.levelUps ? `LEVEL UP! NOW LV ${p.level}` : `TRAINER LV ${p.level}`, 690, 368, 17, res.levelUps ? '#ffe27a' : '#e8dcff', { wt: 900 });
+	text(g, `+${Math.round(res.exp * grow)} EXP`, 690, 300, 44, '#9ff0ff', big('#08121a'));
+	bar(g, 570, 330, 240, 14, p.level >= 21 ? 1 : (p.exp / expToNext(p.level)) * Math.min(1, k / 1.4), '#7de0ff', '#3a7cff');
+	if (res.levelUps) text(g, `LEVEL UP! NOW LV ${p.level}`, 690, 364, 24, '#ffe27a', { ...big('#2a1206'), lw: 5, glow: 18, gc: 'rgba(255,220,100,0.9)' });
+	else text(g, `TRAINER LV ${p.level}`, 690, 364, 17, '#e8dcff', { wt: 900 });
 	if (stadium) stars(g, 1030, 318, res.stars, k);
 	else text(g, `+${res.rating}`, 1030, 318, 54, '#ffe6a0', big('#2a1206'));
 	text(g, stadium ? 'half HP left · no monster lost' : 'Main Hall leaderboard', 1030, 366, 14, '#e8dcff', { wt: 700 });
 	panel(g, 200, 400, 980, 262, 16, 0.6);
-	text(g, n ? 'CAPTURED CARDS JOIN YOUR COLLECTION' : 'REWARD', 640, 424, 18, '#9dffb0', { wt: 900 });
-	res.newCards.slice(0, 6).forEach((card, i) => {
+	text(g, n ? 'CAPTURED: THEY JOIN YOUR COLLECTION' : 'REWARD', n ? 440 : 640, 424, 18, '#9dffb0', { wt: 900 });
+	res.newCards.slice(0, 3).forEach((card, i) => {
 		const fk = Math.min(1, Math.max(0, (k - 0.9 - i * 0.25) / 0.45));
-		if (fk > 0) drawCard(g, cardView(card), 640 + (i - (n - 1) / 2) * 150, 540, 1.1, { t, flip: fk, lift: 0.6 });
+		if (fk > 0) drawCard(g, cardView(card), 440 + (i - (n - 1) / 2) * 140, 540, 1, { t, flip: fk, lift: 0.6 });
 	});
-	if (!n) text(g, 'Keep R/SR captures in your hand at the end to add them to your collection.', 640, 540, 20, '#efe6ff', { wt: 700 });
+	if (n) captureSheet(g, p, res.newCards[0]);
+	else text(g, 'Keep R/SR captures in your hand at the end to add them to your collection.', 640, 540, 20, '#efe6ff', { wt: 700 });
 	if (res.sold.length) text(g, `Collection full: ${res.sold.length} capture(s) sold for ${res.sold.reduce((a, s) => a + s.price, 0)}`, 640, 648, 15, '#ffd8a0', { wt: 700 });
 	if (res.unlocked.length) { panel(g, 300, 672, 680, 50, 25, 0.8, '#9dffb0'); text(g, `ROAD UNLOCKED: ${res.unlocked.join(', ')}`, 640, 698, 22, '#c8ffd4', { wt: 900, font: SERIF, maxW: 650 }); }
 	button(g, 'CONTINUE', 540, 734, 200, 54, () => app.go('map'), { primary: true });

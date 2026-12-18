@@ -1,4 +1,3 @@
-// Screen feel: particles, shake, flash, hit-stop, pops, banners, bars, bloom.
 import { clock, makeRng } from '../core.js';
 import { ELEMENT_STYLE } from '../data.js';
 import { SERIF, TAU, text, rgba, grad, glow, glyph, circle, fill, stroke } from './paint.js';
@@ -9,7 +8,6 @@ const ADD = new Set(['ember', 'spark', 'star', 'ring']), FLUTTER = new Set(['lea
 let rng = makeRng(7);
 export const seedParticles = (seed) => { rng = makeRng(seed); parts.length = 0; };
 
-// o: speed, spread, dir, life, size, color(s), jitter
 export function burst(kind, x, y, n, o = {}) {
 	const r = () => rng.next(), j = o.jitter ?? 10;
 	for (let i = 0; i < n; i++) {
@@ -125,7 +123,6 @@ export function drawScreenFx(g, W, H) {
 	g.save(); g.globalAlpha = Math.min(1, fx.flash); g.fillStyle = fx.flashColor; g.fillRect(0, 0, W, H); g.restore();
 }
 
-// Bloom: shrink, multiply by itself twice (bright-pass), blur, add back.
 let small, soft;
 const canvasOf = () => Object.assign(document.createElement('canvas'), { width: 320, height: 200 });
 export function bloom(g, canvas, strength = 0.5) {

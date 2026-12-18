@@ -1,4 +1,3 @@
-// Battle table and HUD: animates the events rules/battle.js emits.
 import { app, clock, tween, wait, ease, zone, over, pointer, took, writeSlot, makeRng } from '../core.js';
 import { createBattle, beginTurn, playCard, targetsFor, canAfford, attackOrder, resolveAttack, finishClash, battleOutcome } from '../rules/battle.js';
 import { chooseAction, predictStrikes } from '../rules/ai.js';
@@ -9,15 +8,14 @@ import { drawCreature } from '../gfx/creature.js';
 import { drawCard, CARD_W, CARD_H } from '../gfx/cards.js';
 import { burst, elementBurst, shatter, ring, fx, shake, flash, hitStop, pop, banner, shakeOffset } from '../gfx/fx.js';
 import { SERIF, GOLD, TAU, text, panel, bar, rrect, circle, fill, stroke, hexPath, elementBadge, statBadge, magicIcon, rgba, grad, glow, glyph, poly } from '../gfx/paint.js';
-import { button, say } from './scenes.js';
+import { button, say, logo, HOOK, FOOTER } from './widgets.js';
 
-// Obsidian slab. Per side: front 0-2, back 3-5 (monster before its card) and 3 magic slots (set face down, then flip).
+// Per side: 3 lanes (front 0-2 guards back 3-5) and 3 magic slots, set face down.
 const POS = { E: [[430, 352], [640, 352], [850, 352], [455, 282], [640, 282], [825, 282]], P: [[400, 476], [640, 476], [880, 476], [375, 584], [640, 584], [905, 584]] };
 const SCALE = { E: [0.62, 0.62, 0.62, 0.52, 0.52, 0.52], P: [0.82, 0.82, 0.82, 0.94, 0.94, 0.94] };
 const MSLOT = { E: [[505, 202], [640, 202], [775, 202]], P: [[480, 642], [640, 642], [800, 642]] };
 const SQ = 0.42, MS = 0.5, PLATE = { P: [160, 700], E: [180, 64] }, DECK = { P: [1200, 716], E: [1200, 64] };
 const DRAW_ORDER = [['E', 5], ['E', 3], ['E', 4], ['E', 2], ['E', 0], ['E', 1], ['P', 2], ['P', 0], ['P', 1], ['P', 5], ['P', 3], ['P', 4]];
-// status: [icon, label in ACTIVE MAGIC]
 const STATUS = { shield: ['shield', 'Shield'], mirror: ['mirror', 'Mirror'], revive: ['halo', 'Revive'], confused: ['daze', 'Confused'], frozen: ['snow', 'Frozen'], weak: ['broken', 'Weakened'], taunt: ['chain', 'Taunt Lock'], rally: ['banner', 'Rally +30%'], haste: ['wing', 'Haste'] };
 const flat = (g, x, y, sq, fn) => { g.save(); g.translate(x, y); g.scale(1, sq); fn(); g.restore(); };
 const cardSpot = (side, i) => [POS[side][i][0], POS[side][i][1] - 22 * SCALE[side][i], 0.62 * SCALE[side][i]];
@@ -70,7 +68,8 @@ function bodyOf(card) {
 }
 
 export function setup(foe, seed, { player, instant = false } = {}) {
-	const b = createBattle({ seed, rule: foe.rule, player: player ?? { name: 'You', deck: deckSpecs(app.p, GEAR) }, rival: { name: foe.name, title: foe.title, el: foe.el, deck: foeDeck(foe, seed) } });
+	const deck = foeDeck(foe, seed), b = createBattle({ seed, rule: foe.rule, player: player ?? { name: 'You', deck: deckSpecs(app.p, GEAR) }, rival: { name: foe.name, title: foe.title, el: foe.el, deck } });
+	app.p.seen = [...new Set([...(app.p.seen ?? []), ...deck.filter((c) => !c.magic).map((c) => c.id)])];
 	S = {
 		b, foe, seed, theme: foe.tier === 'champion' ? 'HALL' : foe.el, view: { P: Array(6).fill(null), E: Array(6).fill(null) }, hp: new WeakMap(), thp: { P: b.sides.P.hp, E: b.sides.E.hp },
 		plateHit: { P: -9, E: -9 }, arrived: new WeakSet(), flights: [], handPos: new Map(), busy: true, selected: null, showcase: null, switchPulse: -9, mx: 0, my: 0,
@@ -110,13 +109,12 @@ async function opening() {
 }
 
 function handSlots(key) {
-	const hand = S.b.sides[key].hand, n = hand.length, P = key === 'P', gap = P ? Math.min(96, 760 / Math.max(1, n)) : Math.min(50, 420 / Math.max(1, n));
-	return hand.map((card, i) => { const off = i - (n - 1) / 2; return P ? { card, x: 640 + off * gap, y: 736 + off * off * 1.3, rot: off * 0.03, s: 0.84, gap } : { card, x: 640 + off * gap, y: 44 - off * off * 0.5, rot: -off * 0.04, s: 0.56, gap }; });
+	const hand = S.b.sides[key].hand, n = hand.length, P = key === 'P', gap = P ? Math.min(92, 640 / Math.max(1, n)) : Math.min(50, 420 / Math.max(1, n));
+	return hand.map((card, i) => { const off = i - (n - 1) / 2; return P ? { card, x: 640 + off * gap, y: 714 + off * off * 1.3, rot: off * 0.03, s: 0.8, gap } : { card, x: 640 + off * gap, y: 44 - off * off * 0.5, rot: -off * 0.04, s: 0.56, gap }; });
 }
-const handTarget = (key, card) => { const h = handSlots(key).find((x) => x.card === card); return h ? [h.x, h.y, h.rot] : [640, key === 'P' ? 736 : 44, 0]; };
-const handFrom = (card, side) => S.handPos.get(card.uid) ?? [640, side === 'P' ? 736 : 34];
+const handTarget = (key, card) => { const h = handSlots(key).find((x) => x.card === card); return h ? [h.x, h.y, h.rot] : [640, key === 'P' ? 714 : 44, 0]; };
+const handFrom = (card, side) => S.handPos.get(card.uid) ?? [640, side === 'P' ? 714 : 34];
 
-// A card on an arc: scales, may spin, flip (o.flip) or lie flat (o.sy0 -> o.sy1).
 function flight(card, from, to, o = {}) {
 	const s0 = o.s0 ?? 0.6, s1 = o.s1 ?? 0.84, arc = o.arc ?? 70, r1 = to[2] ?? 0, sy0 = o.sy0 ?? 1, sy1 = o.sy1 ?? 1;
 	const f = { card, x: from[0], y: from[1], s: s0, sy: sy0, rot: 0, faceDown: !!o.faceDown, flip: o.flip ? 0 : null };
@@ -228,12 +226,10 @@ const ANIM = {
 		await wait(0.35);
 		if (ev.switched && ev.where === 'hand') {
 			const mine = ev.by === 'P', col = mine ? '#9dffb0' : '#ff9a8a';
-			tween(0.25, (k) => { fx.bars = k; });
-			banner(mine ? 'JOINED YOUR SIDE' : 'TAKEN BY RIVAL', { sub: `${card.name} switches sides at 50% HP`, color: col, size: 58, life: 1.7, y: 404, band: false });
+			banner(mine ? 'JOINED YOUR SIDE!' : 'TAKEN BY RIVAL!', { sub: `${card.name} switches sides at 50% HP`, color: col, size: 46, life: 1.7, y: 147, band: false });
 			S.switchPulse = clock.t;
-			await flight(card, [x, y - 60 * s], handTarget(ev.by, card), { faceDown: !mine, flip: !mine, s0: 0.55, s1: mine ? 0.84 : 0.56, dur: 1, arc: 190, spin: true, trail: col });
+			await flight(card, [x, y - 60 * s], handTarget(ev.by, card), { faceDown: !mine, flip: !mine, s0: 0.55, s1: mine ? 0.8 : 0.56, dur: 1, arc: 190, spin: true, trail: col });
 			S.arrived.add(card);
-			tween(0.3, (k) => { fx.bars = 1 - k; });
 		} else if (ev.switched || ev.where) { S.arrived.add(card); pop(ev.where === 'discard' ? 'HAND FULL: DISCARDED' : 'BACK TO HAND', x, y - 40, { size: 24, color: '#ffe0a0' }); await wait(0.3); }
 		else if (ev.fainted || ev.token) { pop(card.token ? 'SMASHED' : 'FAINTED', x, y - 40, { size: 28, color: '#c8c0d8' }); await wait(0.3); }
 	},
@@ -318,7 +314,8 @@ function glowSlot(g, side, i) {
 }
 function monster(g, side, slot, m) {
 	const [x, y] = feet(side, slot), s = SCALE[side][slot], a = anim(m), born = Math.min(1, (clock.t - a.born) / 0.35), rk = Math.min(1, (clock.t - a.hit) / 0.3);
-	const recoil = rk < 1 ? Math.sin(rk * Math.PI) * 16 * (side === 'P' ? -1 : 1) : 0, sc = s * (0.6 + 0.4 * ease.back(born));
+	const recoil = rk < 1 ? Math.sin(rk * Math.PI) * 16 * (side === 'P' ? -1 : 1) : 0, L = m.tier === 'L', sc = s * (L ? 1.1 : 1) * (0.6 + 0.4 * ease.back(born));
+	if (L) glow(g, x, y - 60 * s, 110 * s, '#ffe27a', 0.4 + Math.sin(clock.t * 3) * 0.12);
 	g.save();
 	g.globalAlpha = born;
 	if (m.token) magicIcon(g, 'dummy', x + a.dx, y + a.dy - 44 * sc, 40 * sc, '#d8b070');
@@ -382,7 +379,7 @@ function piles(g, key) {
 function hands(g) {
 	const b = S.b, mine = b.active === 'P' && !S.busy, list = handSlots('P');
 	for (const h of handSlots('E')) { S.handPos.set(h.card.uid, [h.x, h.y]); if (S.arrived.has(h.card)) drawCard(g, h.card, h.x, h.y, h.s, { faceDown: true, rot: h.rot }); }
-	text(g, `${b.sides.E.hand.length} CARDS`, 640, 104, 15, '#ffd8c8', { wt: 900, lw: 4 });
+	text(g, `${b.sides.E.hand.length} CARDS`, 420, 44, 17, '#ffd8c8', { wt: 900, lw: 4 });
 	let hot = -1;
 	list.forEach((h, i) => {
 		S.handPos.set(h.card.uid, [h.x, h.y]);
@@ -469,6 +466,10 @@ function drawBattle(g) {
 	g.restore();
 	plate(g, 'E'); plate(g, 'P'); piles(g, 'E'); piles(g, 'P');
 	sidePanels(g);
+	panel(g, 806, 4, 356, 112, 16, 0.8);
+	logo(g, 984, 34, 0.32);
+	text(g, HOOK, 984, 80, 14, '#fff3dc', { wt: 700, font: SERIF, it: true, maxW: 340 });
+	text(g, FOOTER, 984, 101, 11, '#ffd98a', { wt: 900, maxW: 340 });
 	button(g, myTurn ? 'END TURN' : b.active === 'E' ? "RIVAL'S TURN" : 'CLASH!', 1014, 548, 252, 64, endTurn, { primary: true, disabled: !myTurn, size: 28 });
 	if (myTurn) text(g, 'Space / Enter', 1140, 626, 12, '#c8bede', { wt: 700 });
 	hands(g);

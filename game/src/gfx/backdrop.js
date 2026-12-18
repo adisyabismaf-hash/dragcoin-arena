@@ -1,11 +1,9 @@
-// Painted arenas (sky, rays, parallax, colosseum, stands, banners, grass, motes) and the map.
 import { ELEMENT_STYLE } from '../data.js';
 import { TAU, rgba, shade, mix, glow, glyph, clamp, grad, circle, fill, stroke, poly } from './paint.js';
 import { makeRng } from '../core.js';
 
 export const W = 1280, H = 800;
 const PAD = 40;
-// sky stops, sun [x, y, colour], ridges [far, near], wall, floor [centre, edge], mote kind, grass [dark, light]
 const THEMES = {
 	THUNDER: { sky: ['#090519', '#271050', '#7a3aa8', '#f2b860'], sun: [960, 250, '#ffe9a8'], ridge: ['#4a2c74', '#1c0e36'], wall: '#2a1a40', floor: ['#6a5880', '#2a1e3a'], mote: 'spark', grass: ['#22301f', '#5a7448'] },
 	EARTH: { sky: ['#160904', '#56260e', '#c4682a', '#ffd590'], sun: [320, 255, '#ffe4ac'], ridge: ['#7a4422', '#2e1608'], wall: '#3e2616', floor: ['#a8763e', '#4c2e14'], mote: 'dust', grass: ['#3a4418', '#80903a'] },
@@ -16,7 +14,6 @@ const THEMES = {
 };
 const layers = new Map(), EL = Object.keys(ELEMENT_STYLE);
 export const layer = (w = W + PAD * 2, h = H + PAD) => { const c = Object.assign(document.createElement('canvas'), { width: w, height: h }); return [c, c.getContext('2d')]; };
-// The colosseum wall's rim: an arc, highest in the middle.
 const top = (x) => 330 - Math.sqrt(Math.max(0, 1 - ((x - 640) / 900) ** 2)) * 70;
 const rim = (step) => { const p = []; for (let x = -PAD; x <= W + PAD; x += step) p.push([x, top(x)]); return p; };
 
@@ -40,7 +37,6 @@ function paintArena(theme) {
 	glow(s, sx, sy, 70, '#ffffff', 0.9);
 	ridge(a, rng, 320, 120, th.ridge[0], th.sky[3], sun);
 	ridge(b, rng, 360, 80, th.ridge[1], th.sky[2], sun);
-	// The wall: lit arches, pillars, a sunlit rim.
 	g.translate(PAD, 0);
 	poly(g, [[-PAD, 470], ...rim(10), [W + PAD, 470]]);
 	fill(g, grad(g, 0, 250, 0, 470, [shade(th.wall, 0.25), shade(th.wall, -0.45)]));
@@ -54,7 +50,6 @@ function paintArena(theme) {
 	g.beginPath();
 	rim(10).forEach(([x, y]) => g.lineTo(x, y));
 	stroke(g, rgba(sun, 0.55), 4);
-	// The sand: radial light, grain, two rings, the element sigil laid flat.
 	f.translate(PAD, 0);
 	f.save();
 	f.beginPath();
@@ -164,7 +159,6 @@ function torch(g, x, y, t, i) {
 	glyph(g, 'flame', x, y - 7, 5 * f, '#ffe68a');
 }
 
-// The stands: three tiers of silhouettes; crowd 0..1 fills them and gets them waving flags.
 function stands(g, t, wall, crowd, theme) {
 	poly(g, [[-PAD, 400], ...rim(20).map(([x, y]) => [x, y - 66]), [W + PAD, 400]]);
 	fill(g, shade(wall, -0.5));
@@ -185,7 +179,6 @@ function stands(g, t, wall, crowd, theme) {
 	fill(g, shade(wall, -0.78));
 }
 
-// Swaying banners: the stadium's element, or all five (gold-trimmed) in the Main Hall.
 function banners(g, t, theme) {
 	for (let i = 0; i < 6; i++) {
 		const x = 110 + i * 212, y = top(x) + 4, st = ELEMENT_STYLE[ELEMENT_STYLE[theme] ? theme : EL[i % 5]], sw = (u) => Math.sin(t * 1.7 + i + u * 2) * u * 6;
@@ -198,7 +191,6 @@ function banners(g, t, theme) {
 	}
 }
 
-// lift raises the whole backdrop (the battle table covers the lower half).
 export function drawArena(g, theme, t, mx = 0, my = 0, flash = 0, crowd = 0.5, lift = 0) {
 	if (!layers.has(theme)) layers.set(theme, paintArena(theme));
 	const L = layers.get(theme), th = L.th, [sx, sy, sun] = th.sun;
@@ -242,7 +234,6 @@ export function drawArenaFront(g, theme, t, mx = 0) {
 	drawFinish(g);
 }
 
-// The overworld: meadow, lake and river by Water, cracks by Fire, peaks by Earth and Thunder, trees.
 let mapLayer = null;
 function paintMap(nodes) {
 	const [c, g] = layer(W, H), rng = makeRng(4242), at = (id) => nodes.find((n) => n.id === id), lake = at('water'), fire = at('fire');

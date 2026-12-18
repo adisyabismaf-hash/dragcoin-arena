@@ -3,24 +3,14 @@
 // game's own rules and animation code on a fixed 60 fps clock, stops on the chosen frame and sets
 // window.__SHOT_READY. Imports use the dev server's absolute paths, so they share the page's game modules.
 import { app } from '/src/core.js';
-import { byName, NODE, foeOf } from '/src/data.js';
+import { byName, NODE, foeOf, MONSTERS } from '/src/data.js';
 import { makeMonster, makeMagic, resolveAttack } from '/src/rules/battle.js';
-import { newProfile, applyBattleResult } from '/src/meta.js';
+import { newProfile, applyBattleResult, addCard } from '/src/meta.js';
 import { seedParticles } from '/src/gfx/fx.js';
-import { SERIF, text, panel } from '/src/gfx/paint.js';
 import { setup, playEvents, S } from '/src/ui/battle.js';
-import { logo, FOOTER, HOOK } from '/src/ui/scenes.js';
 
 const mon = (name, lv, side, rule) => makeMonster({ id: byName(name).id, lv }, side, rule);
 const specs = (names, lv) => names.map((n) => ({ id: byName(n).id, lv }));
-
-// The cover's title plaque, drawn over the finished frame in the free strip between the rival's hand and deck.
-function plaque(g) {
-  panel(g, 792, 4, 368, 112, 16, 0.8);
-  logo(g, 976, 34, 0.32);
-  text(g, HOOK, 976, 80, 14, '#fff3dc', { wt: 700, font: SERIF, it: true, maxW: 350 });
-  text(g, FOOTER, 976, 101, 11.5, '#ffd98a', { wt: 900, maxW: 350 });
-}
 
 const SHOTS = {
   // A Fire Stadium battle: both hands, banked energy, a Legendary on the table, the rival's magic set face down,
@@ -38,9 +28,9 @@ const SHOTS = {
     P.slots[0].status.shield = true;
     E.slots[0].status.weak = 2;
     P.slots[3].hp -= 6;
-    P.hand = [mon('Rainwraith', 15, 'P'), mon('Ironbark', 14, 'P'), makeMagic('freeze', 'P'), mon('Tidepup', 14, 'P'), makeMagic('rally', 'P'), mon('Joltjay', 14, 'P')];
+    P.hand = [mon('Rainwraith', 15, 'P'), mon('Ironbark', 14, 'P'), makeMagic('freeze', 'P'), mon('Tidepup', 14, 'P'), mon('Galecrest', 14, 'P'), makeMagic('rally', 'P'), mon('Voltaryx', 14, 'P')];
     S.sets.E[1] = { card: makeMagic('mirror', 'E'), flip: null };
-    E.hand = E.hand.slice(0, 5);
+    E.hand = E.hand.slice(0, 6);
     for (const c of [...P.hand, ...E.hand]) S.arrived.add(c);
     P.energy = 7;
     E.energy = 6;
@@ -56,12 +46,12 @@ const SHOTS = {
     resolveAttack(b, striker);
     playEvents();
     await advance(1.38);
-    return plaque;
   },
-  // Victory at the Earth Stadium: real rewards from applyBattleResult, three captures joining the collection.
+  // Victory at the Earth Stadium: real rewards from applyBattleResult; three captures take the collection to 38 species.
   async victory(seed, advance) {
-    const p = (app.p = newProfile(seed)), foe = foeOf(NODE.earth);
-    Object.assign(p, { level: 6, exp: 200, coins: 340 });
+    const p = (app.p = newProfile(seed)), foe = foeOf(NODE.earth), skip = ['Bouldrake', 'Mossback', 'Clodhopper'];
+    Object.assign(p, { level: 19, exp: 800, coins: 340 });
+    for (const m of MONSTERS) if (new Set(p.cards.map((c) => c.id)).size < 36 && !skip.includes(m.name) && m.tier !== 'L' && !p.cards.some((c) => c.id === m.id)) addCard(p, { id: m.id, lv: 8 });
     Object.assign(p.cleared, { d1: true, thunder: true, d2: true, d3: true });
     p.stars.thunder = 3;
     const outcome = { winner: 'P', turns: 12, hpLeft: 0.7, lost: [], captured: specs(['Bouldrake', 'Mossback', 'Clodhopper'], 7), switches: { P: 3, E: 1 } };

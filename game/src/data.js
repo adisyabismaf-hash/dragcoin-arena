@@ -1,7 +1,4 @@
-// Game data: elements, magic, 100 monsters, the overworld and its rivals.
 import { makeRng, hashString } from './core.js';
-
-// The cycle: WATER > FIRE > WIND > EARTH > THUNDER > WATER (+/-15% damage).
 export const ELEMENTS = ['WATER', 'FIRE', 'WIND', 'EARTH', 'THUNDER'];
 export const BEATS = Object.fromEntries(ELEMENTS.map((el, i) => [el, ELEMENTS[(i + 1) % 5]]));
 export const ELEMENT_STYLE = {
@@ -11,11 +8,7 @@ export const ELEMENT_STYLE = {
 	EARTH: { color: '#c98a46', deep: '#4e2f10', light: '#ffe3b8', glyph: 'peak' },
 	THUNDER: { color: '#ffd23a', deep: '#6b4a00', light: '#fff6c2', glyph: 'bolt' },
 };
-export const elementMultiplier = (attacker, defender) => (BEATS[attacker] === defender ? 1 + 0.15 : BEATS[defender] === attacker ? 1 - 0.15 : 1);
-// The element that beats whatever beats el.
-export const counterCover = (el) => ELEMENTS[(ELEMENTS.indexOf(el) + 3) % 5];
-
-// Magic burns after one cast. target: ally/enemy monster, slot (your empty front slot), none.
+export const elementMultiplier = (attacker, defender) => (BEATS[attacker] === defender ? 1 + 0.15 : BEATS[defender] === attacker ? 1 - 0.15 : 1);export const counterCover = (el) => ELEMENTS[(ELEMENTS.indexOf(el) + 3) % 5];
 export const MAGIC = [
 	{ id: 'shield', name: 'Shield', cost: 2, target: 'ally', icon: 'shield', text: 'Blocks the next hit completely.' },
 	{ id: 'confusion', name: 'Confusion', cost: 2, target: 'enemy', icon: 'daze', text: 'Its next attack hits its own side.' },
@@ -35,8 +28,6 @@ export const MAGIC = [
 ];
 export const MAGIC_BY_ID = Object.fromEntries(MAGIC.map((m) => [m.id, m]));
 export const MAGIC_COUNT = MAGIC.length;
-
-// Per element: 10 R, 6 SR, 3 SSR, 1 L.
 export const TIER_STYLE = {
 	R: { name: 'Rare', frame: ['#f4f6fa', '#9aa3b0', '#5b6470'], glow: '#d8e0ea' },
 	SR: { name: 'Super Rare', frame: ['#bfe3ff', '#3f8de0', '#173f80'], glow: '#58aaff' },
@@ -49,9 +40,7 @@ const NAMES = {
 	WIND: 'Breezlet Gustling Featherpip Zephyrkit Puffsprout Leafwing Driftmoth Whirlowl Cloudfawn Skitterkite Galecrest Cyclonyx Tempestag Squallraptor Aerofang Thistlewisp Vortexion Monsoonix Skylance Aerithrone',
 	EARTH: 'Pebblet Mudmole Rootling Clodhopper Gravelgrub Burrowbun Mossback Cragkit Dunebeetle Loamlizard Bouldrake Terrashell Quarrox Ironbark Canyonox Sandserpent Titanoth Geomaul Obsidrake Gaiaroth',
 	THUNDER: 'Zaplet Sparkit Staticat Joltjay Buzzbeetle Fizzlefox Ampup Crackleshrew Ionewt Boltbun Thunderhoof Stormcaller Plasmane Arclion Shockray Galvanox Tempestrix Fulmenox Skyrend Voltaryx',
-};
-// Body plan per monster, in name order.
-const BODY = { WATER: 'bfffsgdbfssdfbgasdas', FIRE: 'fffadbbagfgfddagsadd', WIND: 'baafbaaafaasfafbsdaa', EARTH: 'gfbgsfgfbddgfgfsggdg', THUNDER: 'bffabfffdffaffsgaddd' };
+};const BODY = { WATER: 'bfffsgdbfssdfbgasdas', FIRE: 'fffadbbagfgfddagsadd', WIND: 'baafbaaafaasfafbsdaa', EARTH: 'gfbgsfgfbddgfgfsggdg', THUNDER: 'bffabfffdffaffsgaddd' };
 const BODY_NAMES = { d: 'drake', s: 'serpent', a: 'avian', b: 'blob', g: 'golem', f: 'beast' };
 export const LEGEND_TITLES = { Thalassor: 'the Drowned Crown', Ignivarre: 'the Ember Sovereign', Aerithrone: 'the Sky Throne', Gaiaroth: 'the Mountain Heart', Voltaryx: 'the Storm Herald' };
 export const ABILITIES = {
@@ -95,8 +84,6 @@ export function statsAt(sp, level = 1, acc = null, hidden = false) {
 	if (hidden && sp.ability === 'guard') s.def += 3;
 	return s;
 }
-
-// The overworld. A lost road duel blocks its road.
 export const STADIUM_RULES = {
 	static: { name: 'Static Field', text: 'Thunder monsters +2 ATK.' },
 	bedrock: { name: 'Bedrock', text: 'Every monster +2 DEF.' },
@@ -105,9 +92,7 @@ export const STADIUM_RULES = {
 	scorch: { name: 'Scorched Sand', text: 'Every monster takes 1 after each clash.' },
 	crown: { name: "Champion's Crown", text: 'The champion starts with 45 HP and 3 banked energy.' },
 };
-export const STAR_RULES = ['Win the duel', 'Win with half your HP left', 'Win without losing a monster'];
-// Per foe tier: [least coins, most coins, EXP].
-const REWARDS = { small: [20, 40, 35], trainer: [60, 60, 70], owner: [200, 200, 160], champion: [200, 200, 300] };
+export const STAR_RULES = ['Win the duel', 'Win with half your HP left', 'Win without losing a monster'];const REWARDS = { small: [20, 40, 35], trainer: [60, 60, 70], owner: [200, 200, 160], champion: [200, 200, 300] };
 const duel = (id, tier, name, el, lv, x, y, links) => ({ id, kind: 'duel', tier, name, el, lv, x, y, links: links.split(' ') });
 const stadium = (el, lv, owner, rule, x, y, links) => ({ id: el.toLowerCase(), kind: 'stadium', tier: 'owner', el, lv, name: `${el[0] + el.slice(1).toLowerCase()} Stadium`, owner, rule, x, y, links: links.split(' ') });
 export const NODES = [

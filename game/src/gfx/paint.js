@@ -1,4 +1,3 @@
-// Canvas toolkit: colour, text, curves, glows, glyphs, icons, gems, panels, bars.
 import { ELEMENT_STYLE } from '../data.js';
 
 export const TAU = Math.PI * 2;
@@ -49,7 +48,6 @@ export function glow(g, x, y, r, color, a = 0.5) {
 	g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
 }
 
-// Path data [fill, stroke, width] at (x, y) scaled by r.
 function icon(g, [f, s, w], x, y, r, color) {
 	g.save(); g.translate(x, y); g.scale(r, r);
 	g.fillStyle = g.strokeStyle = color;

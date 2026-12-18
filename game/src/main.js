@@ -3,7 +3,8 @@ import { app, tick, bindInput, endFrame } from './core.js';
 import { W, H } from './gfx/backdrop.js';
 import { fx, updateFx, drawPops, drawBanners, drawScreenFx, bloom, updateParticles, drawParticles } from './gfx/fx.js';
 import { battleScene } from './ui/battle.js';
-import { drawToast, titleScene, mapScene, hallScene, shopScene, trainingScene, resultScene } from './ui/scenes.js';
+import { drawToast } from './ui/widgets.js';
+import { titleScene, mapScene, hallScene, shopScene, trainingScene, resultScene } from './ui/scenes.js';
 
 const canvas = document.getElementById('stage'), g = canvas.getContext('2d');
 let ratio = 1;

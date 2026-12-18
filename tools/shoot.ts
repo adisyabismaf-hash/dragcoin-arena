@@ -11,7 +11,7 @@ import { join } from 'node:path';
 const chrome = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const site = process.env.GAME_URL ?? 'http://127.0.0.1:8123/';
 const debugPort = Number(process.env.DEBUG_PORT ?? 9333);
-const quality = Number(process.env.Q ?? 88);
+const quality = Number(process.env.Q ?? 85);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type Job = { name: string; query: string; w: number; h: number };
@@ -19,8 +19,8 @@ type Job = { name: string; query: string; w: number; h: number };
 async function main() {
   const args = process.argv.slice(2);
   const jobs: Job[] = args.length
-    ? [{ query: args[0], name: args[1], w: Number(args[2] ?? 768), h: Number(args[3] ?? 480) }]
-    : JSON.parse(readFileSync('shots.json', 'utf8')).map((s: Job) => ({ ...s, name: 'screenshots/' + s.name, w: 768, h: 480 }));
+    ? [{ query: args[0], name: args[1], w: Number(args[2] ?? 1280), h: Number(args[3] ?? 800) }]
+    : JSON.parse(readFileSync('shots.json', 'utf8')).map((s: Job) => ({ ...s, name: 'screenshots/' + s.name, w: 1280, h: 800 }));
   const profile = mkdtempSync(join(tmpdir(), 'dca-shot-'));
   const proc = spawn(chrome, ['--headless=new', `--remote-debugging-port=${debugPort}`, `--user-data-dir=${profile}`,
     '--hide-scrollbars', '--mute-audio', '--no-first-run', '--window-size=1280,800', 'about:blank'], { stdio: 'ignore' });

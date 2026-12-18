@@ -1,7 +1,4 @@
-// Core: app state, rng, clock, tweens, input, saves.
 export const app = { p: null, scenes: {}, scene: null, go(name, arg) { this.scene = this.scenes[name]; this.scene.enter?.(arg); } };
-
-// mulberry32: same seed, same battle.
 export function makeRng(seed) {
 	let s = seed >>> 0 || 1;
 	const next = () => {
@@ -48,8 +45,6 @@ export function tick(dt) {
 	}
 	for (const w of timers.slice()) if (clock.t >= w.at) { timers.splice(timers.indexOf(w), 1); w.done(); }
 }
-
-// Immediate-mode input: scenes add hit zones while drawing; clicks use the last frame's.
 export const pointer = { x: -999, y: -999, down: false };
 const pressed = new Set();
 let building = [], live = [];
@@ -66,8 +61,6 @@ export function bindInput(canvas, W, H) {
 	addEventListener('keydown', (e) => pressed.add(e.key));
 }
 export const took = (key) => pressed.delete(key);
-
-// Saves: 3 slots + autosave in localStorage, .json export/import.
 const KEY = 'dragcoin-arena/';
 export const SLOTS = ['auto', '1', '2', '3'];
 const isProfile = (p) => !!p && p.v === 1 && Array.isArray(p.cards) && Array.isArray(p.deck) && Number.isFinite(p.level);

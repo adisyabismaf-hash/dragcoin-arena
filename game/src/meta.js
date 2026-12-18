@@ -1,4 +1,3 @@
-// The trainer's run (levels, deck, roads, stars, rewards, leaderboard) and dragcoin sinks: shop, summon gate, Training.
 import { MONSTERS, MAGIC_BY_ID, byName, monsterExpToNext, NODE, NPC_RIVALS, rewardFor } from './data.js';
 import { makeRng } from './core.js';
 
@@ -38,7 +37,6 @@ function gainExp(p, amount) {
 }
 export function giveMonsterExp(card, amount) { for (card.exp += amount; card.lv < 30 && card.exp >= monsterExpToNext(card.lv); ) card.exp -= monsterExpToNext(card.lv++); }
 
-// Open nodes: neighbours of the hubs and of cleared nodes.
 export function reachable(p) {
 	const seen = new Set(HUBS), queue = ['hall'];
 	while (queue.length) for (const next of NODE[queue.shift()].links) {
@@ -180,7 +178,6 @@ export function unlockHidden(p, uid) {
 	card.hidden = true;
 	return done();
 }
-// Merge: the lowest-level duplicate is used up for +2 levels.
 export function merge(p, uid) {
 	const card = monster(p, uid), dupe = card && p.cards.filter((c) => c.uid !== uid && !c.magic && c.id === card.id).sort((a, b) => a.lv - b.lv)[0];
 	if (!card) return fail('Pick a monster');
