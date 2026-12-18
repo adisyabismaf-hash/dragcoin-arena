@@ -1,6 +1,5 @@
 // Card faces (rarity frame, portrait, cost gem, element badge, ATK/HP), cached as bitmaps; foil and glow live.
-import { ELEMENT_STYLE } from '../data/elements.js';
-import { TIER_STYLE } from '../data/monsters.js';
+import { ELEMENT_STYLE, TIER_STYLE } from '../data.js';
 import { drawCreature } from './creature.js';
 import { SANS, INK, rrect, circle, fill, stroke, grad, text, costGem, elementBadge, statBadge, magicIcon, shade, rgba, glow } from './paint.js';
 

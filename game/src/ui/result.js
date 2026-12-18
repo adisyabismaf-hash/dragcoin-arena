@@ -1,15 +1,13 @@
 // VICTORY (rewards, stars, captured cards, opened roads) and DEFEAT (fainted monsters, PATH BLOCKED).
-import { app } from '../app.js';
-import { clock } from '../core/tween.js';
-import { MONSTERS } from '../data/monsters.js';
-import { NODE } from '../data/world.js';
+import { app, clock } from '../core.js';
+import { MONSTERS, NODE } from '../data.js';
 import { usePotion } from '../meta/economy.js';
 import { expToNext } from '../meta/progress.js';
-import { drawArena, drawFinish, motes, W, H } from '../gfx/backdrop.js';
+import { drawArena, drawFinish, motes, godRays, W, H } from '../gfx/backdrop.js';
 import { drawCreature } from '../gfx/creature.js';
 import { drawCard, coinEmblem } from '../gfx/cards.js';
 import { confetti, coinShower, burst } from '../gfx/particles.js';
-import { SERIF, GOLD, TAU, text, panel, bar, glow, rgba, grad, fill, stroke, star } from '../gfx/paint.js';
+import { SERIF, GOLD, TAU, text, panel, bar, glow, rgba, stroke, star } from '../gfx/paint.js';
 import { button, say, cardView } from './widgets.js';
 
 let R = null;
@@ -25,22 +23,6 @@ export const resultScene = {
   },
   draw: (g) => (R.res.won ? victory(g) : defeat(g)),
 };
-
-function sunburst(g, x, y, color, t) {
-  g.save();
-  g.translate(x, y);
-  g.rotate(t * 0.15);
-  g.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 18; i++) {
-    g.rotate(TAU / 18);
-    g.beginPath();
-    g.moveTo(0, 0);
-    g.lineTo(520, -46);
-    g.lineTo(520, 46);
-    fill(g, grad(g, 0, 0, 520, 0, [rgba(color, 0.22), rgba(color, 0)]));
-  }
-  g.restore();
-}
 
 function title(g, str, color, sub, k) {
   const s = Math.min(1, k / 0.35);
@@ -70,7 +52,7 @@ function victory(g) {
   drawArena(g, R.theme, t, 0, 0, 0.6, 1);
   g.fillStyle = 'rgba(14,6,26,0.45)';
   g.fillRect(0, 0, W, H);
-  sunburst(g, 640, 128, '#ffd27a', t);
+  godRays(g, 640, 128, '#ffd27a', t * 3, 18, 520, 0.24);
   title(g, 'VICTORY', '#ffe27a', `You beat ${foe.name}!`, k);
   [[200, 'DRAGCOIN'], [540, 'TRAINER EXP'], [880, stadium ? 'STADIUM STARS' : 'RATING']].forEach(([x, label]) => { panel(g, x, 236, 300, 150, 16, 0.7); text(g, label, x + 150, 258, 16, GOLD, { wt: 900 }); });
   coinEmblem(g, 268, 318, 36);

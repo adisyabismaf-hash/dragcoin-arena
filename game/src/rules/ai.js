@@ -1,7 +1,7 @@
 // The rival's mind: it banks energy for its big monster, puts cheap bait in front and its best behind, spends magic
 // where a capture or a save is on the line, and says what it is up to (the HUD intent line).
 import { RULES, other, laneOf, onBoard, targetsFor, targetOf, strikeDamage, attackOrder } from './battle.js';
-import { elementMultiplier as mul } from '../data/elements.js';
+import { elementMultiplier as mul } from '../data.js';
 
 const worth = (m) => m.atk * 1.6 + m.hp * 0.55 + m.def * 0.9 + m.spd * 0.2 + (m.tier === 'L' ? 20 : m.tier === 'SSR' ? 10 : 0);
 const facing = (side, lane) => side.slots[lane] ?? side.slots[lane + 3];

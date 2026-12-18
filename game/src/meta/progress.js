@@ -1,6 +1,5 @@
 // Trainer progress: level 1-21, capacity 10 + 2 x (level - 1) up to 50, deck, roads, stars, rewards, leaderboard.
-import { MONSTERS, byName, monsterExpToNext } from '../data/monsters.js';
-import { NODE, NPC_RIVALS, rewardFor } from '../data/world.js';
+import { MONSTERS, byName, monsterExpToNext, NODE, NPC_RIVALS, rewardFor } from '../data.js';
 
 const MAX_LEVEL = 21, HUBS = ['hall', 'training', 'shop'];
 export const DECK_MAX = 12;

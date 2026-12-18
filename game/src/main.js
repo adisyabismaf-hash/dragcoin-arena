@@ -1,8 +1,6 @@
 // Boot: fit the 1280x800 stage to the window (sharp on high-DPI screens), register the scenes and run the frame
 // loop: clock, scene, particles, effects, bloom.
-import { app } from './app.js';
-import { tick } from './core/tween.js';
-import { bindInput, endFrame } from './core/input.js';
+import { app, tick, bindInput, endFrame } from './core.js';
 import { W, H } from './gfx/backdrop.js';
 import { updateParticles, drawParticles } from './gfx/particles.js';
 import { fx, updateFx, drawPops, drawBanners, drawScreenFx, bloom } from './gfx/fx.js';

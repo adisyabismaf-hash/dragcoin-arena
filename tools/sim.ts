@@ -2,8 +2,7 @@
 // Each side's turn runs headless here, the way the battle scene plays it with animation in between.
 import { createBattle, beginTurn, playCard, attackOrder, resolveAttack, finishClash, other, RULES } from '../game/src/rules/battle.js';
 import { chooseAction } from '../game/src/rules/ai.js';
-import { NODES, foeOf, foeDeck } from '../game/src/data/world.js';
-import { MONSTERS } from '../game/src/data/monsters.js';
+import { NODES, foeOf, foeDeck, MONSTERS } from '../game/src/data.js';
 import { newProfile } from '../game/src/meta/progress.js';
 
 // A deck like a player's at a level: the starters, two SRs once past level 4, and the three starter magic cards.

@@ -1,7 +1,6 @@
 // Dragcoin sinks: the Dragon's Hoard, the summon gate (gacha with two saved pity counters) and Training.
-import { MONSTERS } from '../data/monsters.js';
-import { MAGIC_BY_ID } from '../data/magic.js';
-import { makeRng } from '../core/rng.js';
+import { MONSTERS, MAGIC_BY_ID } from '../data.js';
+import { makeRng } from '../core.js';
 import { addCard, removeCard, cardByUid, capacityAt, giveMonsterExp, SELL_PRICE, DECK_MAX } from './progress.js';
 
 export const GEAR = {

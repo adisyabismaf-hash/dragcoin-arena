@@ -1,9 +1,6 @@
 // The overworld map: lose a road duel and that road is chained shut (PATH BLOCKED).
-import { app } from '../app.js';
-import { clock } from '../core/tween.js';
-import { zone, over } from '../core/input.js';
-import { NODES, NODE, STADIUM_RULES, STAR_RULES, foeOf } from '../data/world.js';
-import { ELEMENT_STYLE } from '../data/elements.js';
+import { app, clock, zone, over } from '../core.js';
+import { NODES, NODE, STADIUM_RULES, STAR_RULES, foeOf, ELEMENT_STYLE } from '../data.js';
 import { reachable, finalOpen } from '../meta/progress.js';
 import { usePass } from '../meta/economy.js';
 import { drawMapLand, drawFinish, W, H } from '../gfx/backdrop.js';

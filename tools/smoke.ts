@@ -12,9 +12,9 @@ const site = process.env.GAME_URL ?? 'http://127.0.0.1:8123/';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const BATTLES = `(async () => {
-  const { app } = await import('/src/app.js');
+  const { app } = await import('/src/core.js');
   const { newProfile } = await import('/src/meta/progress.js');
-  const { NODE, foeOf } = await import('/src/data/world.js');
+  const { NODE, foeOf } = await import('/src/data.js');
   const { step, render } = window.__frames;
   const B = await import('/src/ui/battle.js');
   const { chooseAction } = await import('/src/rules/ai.js');
@@ -39,7 +39,7 @@ const BATTLES = `(async () => {
     out.push({ id, steps: i, reachedResult: app.scene === app.scenes.result, winner: B.S.b.winner, turns: B.S.b.turn, captures: B.S.b.captures, coins: app.p.coins, level: app.p.level, blocked: Object.keys(app.p.blocked), fainted: app.p.cards.filter((c) => c.fainted).length });
   }
   for (const name of ['title', 'map', 'hall', 'shop', 'training']) { app.go(name); render(); }
-  const { writeSlot } = await import('/src/core/store.js');
+  const { writeSlot } = await import('/src/core.js');
   app.p = newProfile(3); app.p.coins = 5000; app.p.level = 9;
   localStorage.setItem('smoke-expect', JSON.stringify(app.p));
   writeSlot('2', app.p);
@@ -84,13 +84,13 @@ async function main() {
     await click(290, 650);
     await click(560, 650);
     await sleep(600);
-    console.log('after gate:', await evaluate(`(async () => { const { app } = await import('/src/app.js'); return JSON.stringify({ cards: app.p.cards.length, coins: app.p.coins, pity: app.p.pity }); })()`));
+    console.log('after gate:', await evaluate(`(async () => { const { app } = await import('/src/core.js'); return JSON.stringify({ cards: app.p.cards.length, coins: app.p.coins, pity: app.p.pity }); })()`));
     await click(508, 105);
     await click(93, 230);
     await sleep(300);
     await send('Page.reload');
     await sleep(1500);
-    console.log('save/load same:', await evaluate(`(async () => { const { readSlot } = await import('/src/core/store.js'); return JSON.stringify(readSlot('2')) === localStorage.getItem('smoke-expect'); })()`));
+    console.log('save/load same:', await evaluate(`(async () => { const { readSlot } = await import('/src/core.js'); return JSON.stringify(readSlot('2')) === localStorage.getItem('smoke-expect'); })()`));
     ws.close();
   } finally {
     proc.kill();

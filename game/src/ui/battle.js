@@ -1,22 +1,16 @@
 // The battle table and HUD. It animates, one at a time, the events that rules/battle.js emits.
-import { app } from '../app.js';
-import { clock, tween, wait, ease } from '../core/tween.js';
-import { zone, over, pointer, took } from '../core/input.js';
-import { writeSlot } from '../core/store.js';
+import { app, clock, tween, wait, ease, zone, over, pointer, took, writeSlot, makeRng } from '../core.js';
 import { createBattle, beginTurn, playCard, targetsFor, canAfford, attackOrder, resolveAttack, finishClash, battleOutcome } from '../rules/battle.js';
 import { chooseAction, predictStrikes } from '../rules/ai.js';
-import { ELEMENTS, ELEMENT_STYLE } from '../data/elements.js';
-import { STADIUM_RULES, foeDeck } from '../data/world.js';
-import { ABILITIES } from '../data/monsters.js';
+import { ELEMENTS, ELEMENT_STYLE, ABILITIES, STADIUM_RULES, foeDeck } from '../data.js';
 import { deckSpecs, applyBattleResult } from '../meta/progress.js';
 import { GEAR } from '../meta/economy.js';
-import { makeRng } from '../core/rng.js';
 import { drawArena, drawArenaFront, layer, W, H } from '../gfx/backdrop.js';
 import { drawCreature } from '../gfx/creature.js';
 import { drawCard, CARD_W, CARD_H } from '../gfx/cards.js';
 import { burst, elementBurst, shatter, ring } from '../gfx/particles.js';
 import { fx, shake, flash, hitStop, pop, banner, shakeOffset } from '../gfx/fx.js';
-import { SERIF, GOLD, TAU, text, panel, bar, rrect, circle, fill, stroke, hexPath, elementBadge, statBadge, magicIcon, rgba, grad, glow, glyph } from '../gfx/paint.js';
+import { SERIF, GOLD, TAU, text, panel, bar, rrect, circle, fill, stroke, hexPath, elementBadge, statBadge, magicIcon, rgba, grad, glow, glyph, poly } from '../gfx/paint.js';
 import { button, say } from './widgets.js';
 
 // The table: a carved obsidian slab in the colosseum. Per side six monster slots (front 0-2, back 3-5), each
@@ -28,17 +22,20 @@ const POS = {
 };
 const SCALE = { E: [0.62, 0.62, 0.62, 0.52, 0.52, 0.52], P: [0.82, 0.82, 0.82, 0.94, 0.94, 0.94] };
 const MSLOT = { E: [[505, 202], [640, 202], [775, 202]], P: [[480, 642], [640, 642], [800, 642]] };
-const SQ = 0.42, MS = 0.5;
+const SQ = 0.42, MS = 0.5, PLATE = { P: [160, 700], E: [180, 64] }, DECK = { P: [1200, 716], E: [1200, 64] };
+const DRAW_ORDER = [['E', 5], ['E', 3], ['E', 4], ['E', 2], ['E', 0], ['E', 1], ['P', 2], ['P', 0], ['P', 1], ['P', 5], ['P', 3], ['P', 4]];
+// status: [icon, how ACTIVE MAGIC names it]
+const STATUS = { shield: ['shield', 'Shield'], mirror: ['mirror', 'Mirror'], revive: ['halo', 'Revive'], confused: ['daze', 'Confused'], frozen: ['snow', 'Frozen'], weak: ['broken', 'Weakened'], taunt: ['chain', 'Taunt Lock'], rally: ['banner', 'Rally +30%'], haste: ['wing', 'Haste'] };
 const flat = (g, x, y, sq, fn) => { g.save(); g.translate(x, y); g.scale(1, sq); fn(); g.restore(); };
 const cardSpot = (side, i) => [POS[side][i][0], POS[side][i][1] - 22 * SCALE[side][i], 0.62 * SCALE[side][i]];
 const recess = (g, w, h) => { rrect(g, -w / 2, -h / 2, w, h, 8); fill(g, 'rgba(0,0,0,0.6)'); stroke(g, 'rgba(0,0,0,0.8)', 3); rrect(g, -w / 2, -h / 2 + 4, w, h, 8); stroke(g, 'rgba(255,240,220,0.16)', 2); };
 const boards = new Map();
+
 function board(theme) {
   if (boards.has(theme)) return boards.get(theme);
   const [c, g] = layer(W, H), el = ELEMENT_STYLE[theme] ?? { light: '#ffe7a0' }, gold = theme === 'HALL', rng = makeRng(77);
-  const slab = (d = 0) => { g.beginPath(); [[372 + d, 176 + d], [908 - d, 176 + d], [1046 - d * 1.3, 668 - d], [234 + d * 1.3, 668 - d]].forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); };
-  g.beginPath();
-  [[234, 668], [1046, 668], [1036, 696], [244, 696]].forEach(([x, y]) => g.lineTo(x, y));
+  const slab = (d = 0) => { poly(g, [[372 + d, 176 + d], [908 - d, 176 + d], [1046 - d * 1.3, 668 - d], [234 + d * 1.3, 668 - d]]); g.closePath(); };
+  poly(g, [[234, 668], [1046, 668], [1036, 696], [244, 696]]);
   fill(g, '#050308');
   slab();
   g.shadowColor = '#000';
@@ -57,36 +54,23 @@ function board(theme) {
   glow(g, 640, 220, 520, el.light, 0.1);
   g.restore();
   const trim = gold ? '#f6c453' : el.light, k = [[396, 200], [884, 200], [1015, 644], [265, 644]];
-  slab(14);
-  stroke(g, 'rgba(0,0,0,0.75)', 5);
-  slab(16);
-  stroke(g, rgba(trim, gold ? 0.9 : 0.35), gold ? 2.5 : 1.5);
-  slab(34);
-  stroke(g, rgba(trim, 0.16), 1.5);
+  slab(14); stroke(g, 'rgba(0,0,0,0.75)', 5);
+  slab(16); stroke(g, rgba(trim, gold ? 0.9 : 0.35), gold ? 2.5 : 1.5);
+  slab(34); stroke(g, rgba(trim, 0.16), 1.5);
   k.forEach((a, e) => {
     const b = k[(e + 1) % 4], n = (Math.hypot(b[0] - a[0], b[1] - a[1]) / 26) | 0;
     for (let j = 1; j < n; j++) {
       const x = a[0] + ((b[0] - a[0]) * j) / n, y = a[1] + ((b[1] - a[1]) * j) / n;
-      g.beginPath();
-      [[x, y - 4], [x + 6, y], [x, y + 4], [x - 6, y]].forEach(([px, py]) => g.lineTo(px, py));
-      fill(g, 'rgba(0,0,0,0.6)');
-      stroke(g, rgba(trim, 0.3), 1);
+      poly(g, [[x, y - 4], [x + 6, y], [x, y + 4], [x - 6, y]]); fill(g, 'rgba(0,0,0,0.6)'); stroke(g, rgba(trim, 0.3), 1);
     }
     flat(g, ...a, 0.6, () => { circle(g, 0, 0, 16); fill(g, '#0a0810'); stroke(g, trim, 2); if (el.glyph) glyph(g, el.glyph, 0, 0, 9, trim); });
   });
-  slab();
-  stroke(g, gold ? '#ffe08a' : '#4a3e60', 2.5);
-  g.beginPath();
-  g.moveTo(236, 669);
-  g.lineTo(1044, 669);
-  stroke(g, rgba(trim, 0.45), 2);
-  g.beginPath();
-  g.moveTo(318, 414);
-  g.lineTo(962, 414);
-  stroke(g, 'rgba(0,0,0,0.7)', 5);
-  Object.keys(ELEMENT_STYLE).forEach((e, i) => {
-    const x = 640 + (i - 2) * 120, st = ELEMENT_STYLE[e];
-    flat(g, x, 414, 0.5, () => { circle(g, 0, 0, 26); fill(g, '#0a0810'); stroke(g, rgba(st.color, 0.6), 2); glyph(g, st.glyph, 0, 0, 13, rgba(st.color, 0.85)); });
+  slab(); stroke(g, gold ? '#ffe08a' : '#4a3e60', 2.5);
+  poly(g, [[236, 669], [1044, 669]]); stroke(g, rgba(trim, 0.45), 2);
+  poly(g, [[318, 414], [962, 414]]); stroke(g, 'rgba(0,0,0,0.7)', 5);
+  ELEMENTS.forEach((e, i) => {
+    const st = ELEMENT_STYLE[e];
+    flat(g, 640 + (i - 2) * 120, 414, 0.5, () => { circle(g, 0, 0, 26); fill(g, '#0a0810'); stroke(g, rgba(st.color, 0.6), 2); glyph(g, st.glyph, 0, 0, 13, rgba(st.color, 0.85)); });
   });
   for (const side of ['P', 'E']) {
     POS[side].forEach((_, i) => { const [x, y, s] = cardSpot(side, i); flat(g, x, y, SQ, () => recess(g, CARD_W * s + 8, CARD_H * s + 8)); });
@@ -95,11 +79,6 @@ function board(theme) {
   boards.set(theme, c);
   return c;
 }
-const PLATE = { P: [160, 700], E: [180, 64] };
-const DECK = { P: [1200, 716], E: [1200, 64] };
-const DRAW_ORDER = [['E', 5], ['E', 3], ['E', 4], ['E', 2], ['E', 0], ['E', 1], ['P', 2], ['P', 0], ['P', 1], ['P', 5], ['P', 3], ['P', 4]];
-// status: [icon, how ACTIVE MAGIC names it]
-const STATUS = { shield: ['shield', 'Shield'], mirror: ['mirror', 'Mirror'], revive: ['halo', 'Revive'], confused: ['daze', 'Confused'], frozen: ['snow', 'Frozen'], weak: ['broken', 'Weakened'], taunt: ['chain', 'Taunt Lock'], rally: ['banner', 'Rally +30%'], haste: ['wing', 'Haste'] };
 
 export let S = null;
 const A = new WeakMap();
@@ -107,19 +86,12 @@ const anim = (m) => A.get(m) ?? A.set(m, { dx: 0, dy: 0, lean: 0, flash: 0, born
 const feet = (side, slot) => POS[side][slot];
 const hpOf = (m) => S.hp.get(m) ?? m.hp;
 function bodyOf(card) {
-  for (const side of ['P', 'E']) {
-    const i = S.view[side].indexOf(card);
-    if (i >= 0) return [POS[side][i][0], POS[side][i][1] - 52 * SCALE[side][i]];
-  }
+  for (const side of ['P', 'E']) { const i = S.view[side].indexOf(card); if (i >= 0) return [POS[side][i][0], POS[side][i][1] - 52 * SCALE[side][i]]; }
   return null;
 }
 
 export function setup(foe, seed, { player, instant = false } = {}) {
-  const b = createBattle({
-    seed, rule: foe.rule,
-    player: player ?? { name: 'You', deck: deckSpecs(app.p, GEAR) },
-    rival: { name: foe.name, title: foe.title, el: foe.el, deck: foeDeck(foe, seed) },
-  });
+  const b = createBattle({ seed, rule: foe.rule, player: player ?? { name: 'You', deck: deckSpecs(app.p, GEAR) }, rival: { name: foe.name, title: foe.title, el: foe.el, deck: foeDeck(foe, seed) } });
   S = {
     b, foe, seed, theme: foe.tier === 'champion' ? 'HALL' : foe.el, view: { P: Array(6).fill(null), E: Array(6).fill(null) },
     hp: new WeakMap(), thp: { P: b.sides.P.hp, E: b.sides.E.hp }, plateHit: { P: -9, E: -9 }, arrived: new WeakSet(),
@@ -164,8 +136,7 @@ async function opening() {
 }
 
 function handSlots(key) {
-  const hand = S.b.sides[key].hand, n = hand.length, P = key === 'P';
-  const gap = P ? Math.min(96, 760 / Math.max(1, n)) : Math.min(50, 420 / Math.max(1, n));
+  const hand = S.b.sides[key].hand, n = hand.length, P = key === 'P', gap = P ? Math.min(96, 760 / Math.max(1, n)) : Math.min(50, 420 / Math.max(1, n));
   return hand.map((card, i) => {
     const off = i - (n - 1) / 2;
     return P ? { card, x: 640 + off * gap, y: 736 + off * off * 1.3, rot: off * 0.03, s: 0.84, gap } : { card, x: 640 + off * gap, y: 44 - off * off * 0.5, rot: -off * 0.04, s: 0.56, gap };
@@ -174,9 +145,10 @@ function handSlots(key) {
 const handTarget = (key, card) => { const h = handSlots(key).find((x) => x.card === card); return h ? [h.x, h.y, h.rot] : [640, key === 'P' ? 736 : 44, 0]; };
 const handFrom = (card, side) => S.handPos.get(card.uid) ?? [640, side === 'P' ? 736 : 34];
 
+// A card in flight along an arc: it scales, may spin, may turn over (o.flip) and may lie down flat (o.sy0 -> o.sy1).
 function flight(card, from, to, o = {}) {
-  const s0 = o.s0 ?? 0.6, s1 = o.s1 ?? 0.84, arc = o.arc ?? 70, r1 = to[2] ?? 0;
-  const f = { card, x: from[0], y: from[1], s: s0, rot: 0, faceDown: !!o.faceDown, flip: o.flip ? 0 : null }, sy0 = o.sy0 ?? 1, sy1 = o.sy1 ?? 1;
+  const s0 = o.s0 ?? 0.6, s1 = o.s1 ?? 0.84, arc = o.arc ?? 70, r1 = to[2] ?? 0, sy0 = o.sy0 ?? 1, sy1 = o.sy1 ?? 1;
+  const f = { card, x: from[0], y: from[1], s: s0, sy: sy0, rot: 0, faceDown: !!o.faceDown, flip: o.flip ? 0 : null };
   S.flights.push(f);
   return tween(o.dur ?? 0.42, (k) => {
     const sk = Math.sin(k * Math.PI);
@@ -194,30 +166,18 @@ const deal = (key, card) => flight(card, DECK[key], handTarget(key, card), { fac
 
 export async function playEvents() {
   const b = S.b;
-  while (b.events.length) {
-    const ev = b.events.shift();
-    await ANIM[ev.t]?.(ev);
-  }
+  while (b.events.length) { const ev = b.events.shift(); await ANIM[ev.t]?.(ev); }
   S.thp.P = b.sides.P.hp;
   S.thp.E = b.sides.E.hp;
 }
 
 function impact(ev, [x, y]) {
-  if (ev.blocked || ev.reflected) {
-    pop(ev.blocked ? 'BLOCKED' : 'MIRROR!', x, y, { color: '#8fe8ff', size: 34 });
-    return ring(x, y + 30, '#bff4ff', 26);
-  }
+  if (ev.blocked || ev.reflected) { pop(ev.blocked ? 'BLOCKED' : 'MIRROR!', x, y, { color: '#8fe8ff', size: 34 }); return ring(x, y + 30, '#bff4ff', 26); }
   const big = ev.dmg >= 10, sup = ev.mult > 1, res = ev.mult < 1;
   hitStop(big ? 0.09 : 0.06);
   shake(big ? 13 : 7);
-  if (ev.to) {
-    Object.assign(anim(ev.to), { flash: 1, hit: clock.t });
-    S.hp.set(ev.to, Math.max(0, hpOf(ev.to) - ev.dmg));
-  } else if (ev.trainer) {
-    S.thp[ev.trainer] = Math.max(0, S.thp[ev.trainer] - ev.dmg);
-    S.plateHit[ev.trainer] = clock.t;
-    flash(0.22, ev.trainer === 'P' ? '#ff3030' : '#ffffff');
-  }
+  if (ev.to) { Object.assign(anim(ev.to), { flash: 1, hit: clock.t }); S.hp.set(ev.to, Math.max(0, hpOf(ev.to) - ev.dmg)); }
+  else if (ev.trainer) { S.thp[ev.trainer] = Math.max(0, S.thp[ev.trainer] - ev.dmg); S.plateHit[ev.trainer] = clock.t; flash(0.22, ev.trainer === 'P' ? '#ff3030' : '#ffffff'); }
   elementBurst(ev.from?.el ?? (ev.scorch ? 'FIRE' : null), x, y, sup ? 34 : 20, sup ? 340 : 240);
   const sub = sup ? 'SUPER EFFECTIVE +15%' : res ? 'RESISTED -15%' : ev.thorns ? 'THORNS' : ev.mirrored ? 'MIRRORED' : ev.scorch ? 'SCORCHED' : ev.confused ? 'CONFUSED!' : ev.trainer ? 'DIRECT HIT' : '';
   pop(`-${ev.dmg}`, x, y - 10, { color: sup ? '#ffd23a' : res ? '#aebbd2' : '#ffffff', size: sup ? 58 : 44, sub, subColor: sup ? '#ffe27a' : '#dfe6f5' });
@@ -254,11 +214,7 @@ const ANIM = {
     await flight(card, [mx, my], [640, 392], { s0: 0.5, s1: 1.25, sy0: MS, dur: 0.3, arc: 20 });
     S.showcase = { card, burn: -1 };
     ring(640, 470, '#7af7e0', 40);
-    if (target?.slot >= 0) {
-      const [tx, ty] = feet(target.side, target.slot);
-      burst('star', tx, ty - 50, 14, { speed: 160, color: '#bffff2', size: 9 });
-      ring(tx, ty, '#7af7e0', 30);
-    }
+    if (target?.slot >= 0) { const [tx, ty] = feet(target.side, target.slot); burst('star', tx, ty - 50, 14, { speed: 160, color: '#bffff2', size: 9 }); ring(tx, ty, '#7af7e0', 30); }
     if (card.id === 'overcharge') { S.thp[side] -= 3; pop('-3', ...PLATE[side], { color: '#ff8a8a', size: 36 }); }
     if (card.id === 'rally') for (const m of S.view[side]) if (m) burst('star', ...bodyOf(m), 8, { color: '#ffd84a', size: 8, speed: 120 });
     await wait(0.45);
@@ -359,11 +315,7 @@ async function playerPlay(card, target) {
 
 async function clash(key) {
   const b = S.b;
-  for (const m of attackOrder(b, key)) {
-    if (b.over) break;
-    resolveAttack(b, m);
-    await playEvents();
-  }
+  for (const m of attackOrder(b, key)) { if (b.over) break; resolveAttack(b, m); await playEvents(); }
   finishClash(b, key);
   await playEvents();
 }
@@ -392,8 +344,7 @@ async function endTurn() {
 }
 
 function finish() {
-  const outcome = battleOutcome(S.b);
-  const res = applyBattleResult(app.p, S.foe, outcome, S.seed);
+  const outcome = battleOutcome(S.b), res = applyBattleResult(app.p, S.foe, outcome, S.seed);
   writeSlot('auto', app.p);
   app.go('result', { res, outcome, foe: S.foe, theme: S.theme });
 }
@@ -419,26 +370,24 @@ function glowSlot(g, side, i) {
   });
 }
 
-// The Decoy magic card's straw target.
-const decoy = (g, x, y, s) => magicIcon(g, 'dummy', x, y - 44 * s, 40 * s, '#d8b070');
-
 function monster(g, side, slot, m) {
   const [x, y] = feet(side, slot), s = SCALE[side][slot], a = anim(m);
   const born = Math.min(1, (clock.t - a.born) / 0.35), rk = Math.min(1, (clock.t - a.hit) / 0.3);
-  const recoil = rk < 1 ? Math.sin(rk * Math.PI) * 16 * (side === 'P' ? -1 : 1) : 0;
-  const sc = s * (0.6 + 0.4 * ease.back(born));
+  const recoil = rk < 1 ? Math.sin(rk * Math.PI) * 16 * (side === 'P' ? -1 : 1) : 0, sc = s * (0.6 + 0.4 * ease.back(born));
   g.save();
   g.globalAlpha = born;
-  if (!m.token) { const [cx, cy, cs] = cardSpot(side, slot); flat(g, cx, cy, SQ, () => drawCard(g, m, 0, 0, cs, { t: clock.t })); }
-  if (m.token) decoy(g, x + a.dx, y + a.dy, sc);
-  else drawCreature(g, m.sp, x + a.dx + recoil, y + a.dy + recoil * 0.3, sc, { t: clock.t, face: side === 'P' ? 1 : -1, lean: a.lean, flash: a.flash, alpha: born });
+  // The Decoy magic card leaves a straw dummy; every other monster stands in front of its card.
+  if (m.token) magicIcon(g, 'dummy', x + a.dx, y + a.dy - 44 * sc, 40 * sc, '#d8b070');
+  else {
+    const [cx, cy, cs] = cardSpot(side, slot);
+    flat(g, cx, cy, SQ, () => drawCard(g, m, 0, 0, cs, { t: clock.t }));
+    drawCreature(g, m.sp, x + a.dx + recoil, y + a.dy + recoil * 0.3, sc, { t: clock.t, face: side === 'P' ? 1 : -1, lean: a.lean, flash: a.flash, alpha: born });
+  }
   g.restore();
   const icons = Object.keys(STATUS).filter((k) => m.status[k]);
   icons.forEach((k, i) => {
     const ix = x + (i - (icons.length - 1) / 2) * 26 * s, iy = y - 112 * s;
-    circle(g, ix, iy, 12);
-    fill(g, 'rgba(16,8,30,0.85)');
-    stroke(g, '#7af7e0', 1.5);
+    circle(g, ix, iy, 12); fill(g, 'rgba(16,8,30,0.85)'); stroke(g, '#7af7e0', 1.5);
     magicIcon(g, STATUS[k][0], ix, iy, 8, '#bffff2');
   });
   if (m.status.shield || m.status.frozen) {
@@ -451,8 +400,7 @@ function monster(g, side, slot, m) {
     g.restore();
   }
   const hp = hpOf(m), share = hp / m.maxHp, py = y + 14;
-  rrect(g, x - 50, py - 9, 100, 18, 9);
-  fill(g, 'rgba(10,5,20,0.78)');
+  rrect(g, x - 50, py - 9, 100, 18, 9); fill(g, 'rgba(10,5,20,0.78)');
   bar(g, x - 30, py - 4, 60, 8, share, share > 0.5 ? '#7dff9a' : share > 0.25 ? '#ffd84a' : '#ff5a5a', '#2a8a4a');
   statBadge(g, 'atk', m.atk, x - 44, py, 15);
   statBadge(g, 'hp', hp, x + 44, py, 15);
@@ -460,10 +408,9 @@ function monster(g, side, slot, m) {
   if (m.sick && side === 'P' && !m.token) text(g, 'zZ', x + 40 * s, y - 96 * s, 15, '#cfd8ff', { lw: 3 });
 }
 
+// Trainer plate: name, LIFE bar and the energy bank (10 pips; +3 a turn, the rest is kept).
 function plate(g, key) {
-  const s = S.b.sides[key], P = key === 'P', L = { al: 'left', wt: 900 };
-  const [x, y, w, h] = P ? [14, 628, 300, 160] : [14, 10, 338, 110];
-  const hk = clock.t - S.plateHit[key];
+  const s = S.b.sides[key], P = key === 'P', L = { al: 'left', wt: 900 }, [x, y, w, h] = P ? [14, 628, 300, 160] : [14, 10, 338, 110], hk = clock.t - S.plateHit[key];
   g.save();
   g.translate(hk < 0.3 ? Math.sin(hk * 60) * 6 * (1 - hk / 0.3) : 0, 0);
   panel(g, x, y, w, h, 14, 0.72, P ? '#7ff6ff' : '#ff8a6a');
@@ -497,13 +444,9 @@ function piles(g, key) {
 }
 
 function hands(g) {
-  const b = S.b, mine = b.active === 'P' && !S.busy;
-  for (const h of handSlots('E')) {
-    S.handPos.set(h.card.uid, [h.x, h.y]);
-    if (S.arrived.has(h.card)) drawCard(g, h.card, h.x, h.y, h.s, { faceDown: true, rot: h.rot });
-  }
+  const b = S.b, mine = b.active === 'P' && !S.busy, list = handSlots('P');
+  for (const h of handSlots('E')) { S.handPos.set(h.card.uid, [h.x, h.y]); if (S.arrived.has(h.card)) drawCard(g, h.card, h.x, h.y, h.s, { faceDown: true, rot: h.rot }); }
   text(g, `${b.sides.E.hand.length} CARDS`, 640, 104, 15, '#ffd8c8', { wt: 900, lw: 4 });
-  const list = handSlots('P');
   let hot = -1;
   list.forEach((h, i) => {
     S.handPos.set(h.card.uid, [h.x, h.y]);
@@ -514,8 +457,7 @@ function hands(g) {
   const opts = (h, up) => ({ rot: up ? 0 : h.rot, t: clock.t, live: mine && canAfford(b, 'P', h.card), selected: S.selected === h.card, lift: up });
   list.forEach((h, i) => {
     const up = S.selected === h.card ? 1 : 0;
-    if (!S.arrived.has(h.card) || (i === hot && !up)) return;
-    drawCard(g, h.card, h.x, h.y - up * 58, h.s + up * 0.18, opts(h, up));
+    if (S.arrived.has(h.card) && (i !== hot || up)) drawCard(g, h.card, h.x, h.y - up * 58, h.s + up * 0.18, opts(h, up));
   });
   const h = list[hot];
   if (h && S.arrived.has(h.card) && S.selected !== h.card) drawCard(g, h.card, h.x, h.y - 96, 1.12, opts(h, 1));
@@ -530,22 +472,17 @@ function intentArrows(g) {
     const from = bodyOf(p.attacker), to = p.aim.kind === 'trainer' ? [PLATE.P[0] + 60, PLATE.P[1] - 40] : bodyOf(p.aim.card);
     if (!from || !to || p.frozen) continue;
     const mx = (from[0] + to[0]) / 2 + 40, my = (from[1] + to[1]) / 2;
-    g.beginPath();
-    g.moveTo(from[0], from[1] + 20);
-    g.quadraticCurveTo(mx, my, to[0], to[1]);
-    stroke(g, 'rgba(255,90,70,0.6)', 3);
-    circle(g, mx - 20, my + 10, 13);
-    fill(g, '#5a0e0e');
+    g.beginPath(); g.moveTo(from[0], from[1] + 20); g.quadraticCurveTo(mx, my, to[0], to[1]); stroke(g, 'rgba(255,90,70,0.6)', 3);
+    circle(g, mx - 20, my + 10, 13); fill(g, '#5a0e0e');
     text(g, String(p.dmg), mx - 20, my + 11, 14, '#ffd0c8', { wt: 900 });
   }
   g.restore();
 }
 
 function sidePanels(g) {
-  const b = S.b, rule = STADIUM_RULES[b.rule], L = { al: 'left', wt: 900 };
+  const b = S.b, rule = STADIUM_RULES[b.rule], L = { al: 'left', wt: 900 }, active = [];
   panel(g, 14, 128, 338, 40, 12, 0.66, '#ff8a6a');
   text(g, `INTENT: ${b.sides.E.intent}`, 30, 148, 16, '#ffd0c0', { al: 'left', maxW: 310 });
-  const active = [];
   for (const side of ['P', 'E']) for (const m of S.view[side]) if (m) for (const k in STATUS) if (m.status[k]) active.push([k, `${STATUS[k][1]} · ${m.name}`, side === 'P']);
   panel(g, 14, 178, 276, 70 + (rule ? 46 : 0) + Math.max(1, Math.min(6, active.length)) * 26, 12, 0.62);
   let y = 200;
@@ -560,21 +497,14 @@ function sidePanels(g) {
     magicIcon(g, STATUS[k][0], 38, y + 24 + i * 26, 9, mine ? '#9ff6ff' : '#ffb0a0');
     text(g, label, 56, y + 25 + i * 26, 14, mine ? '#dff8ff' : '#ffd8d0', { al: 'left', wt: 700, maxW: 220 });
   });
+  // The element cycle: each element beats the next one round the ring (+15% dealt; the reverse is -15%).
   const cx = 1140, cy = 230, at = (i) => [cx + Math.cos(-Math.PI / 2 + (i * TAU) / 5) * 58, cy + Math.sin(-Math.PI / 2 + (i * TAU) / 5) * 58];
   panel(g, cx - 126, 130, 252, 176, 14, 0.62);
   text(g, 'ELEMENT CYCLE', cx, 150, 14, GOLD, { wt: 900 });
   ELEMENTS.forEach((el, i) => {
-    const [x1, y1] = at(i), [x2, y2] = at(i + 1), len = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / len, uy = (y2 - y1) / len;
-    const ex = x2 - ux * 22, ey = y2 - uy * 22;
-    g.beginPath();
-    g.moveTo(x1 + ux * 20, y1 + uy * 20);
-    g.lineTo(ex, ey);
-    stroke(g, 'rgba(255,240,200,0.75)');
-    g.beginPath();
-    g.moveTo(ex, ey);
-    g.lineTo(ex - ux * 8 - uy * 5, ey - uy * 8 + ux * 5);
-    g.lineTo(ex - ux * 8 + uy * 5, ey - uy * 8 - ux * 5);
-    fill(g, 'rgba(255,240,200,0.9)');
+    const [x1, y1] = at(i), [x2, y2] = at(i + 1), len = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / len, uy = (y2 - y1) / len, ex = x2 - ux * 22, ey = y2 - uy * 22;
+    poly(g, [[x1 + ux * 20, y1 + uy * 20], [ex, ey]]); stroke(g, 'rgba(255,240,200,0.75)');
+    poly(g, [[ex, ey], [ex - ux * 8 - uy * 5, ey - uy * 8 + ux * 5], [ex - ux * 8 + uy * 5, ey - uy * 8 - ux * 5]]); fill(g, 'rgba(255,240,200,0.9)');
   });
   ELEMENTS.forEach((el, i) => elementBadge(g, el, ...at(i), 15));
   text(g, 'beats →', cx, cy - 8, 13, '#fff1cc');
@@ -602,8 +532,7 @@ function tooltip(g) {
 }
 
 function drawBattle(g) {
-  const b = S.b, t = clock.t, sel = S.selected, myTurn = b.active === 'P' && !S.busy && !b.over;
-  const targets = sel ? targetsFor(b, 'P', sel) : [];
+  const b = S.b, t = clock.t, sel = S.selected, myTurn = b.active === 'P' && !S.busy && !b.over, targets = sel ? targetsFor(b, 'P', sel) : [];
   g.save();
   g.translate(...shakeOffset());
   drawArena(g, S.theme, t, S.mx, S.my, fx.flash * 0.5, S.crowd, 125);
@@ -635,6 +564,6 @@ function drawBattle(g) {
     drawCard(g, S.showcase.card, 640, 392 - k * 30, 1.25 + k * 0.1, { t, glowBoost: 1 - k });
     g.restore();
   }
-  for (const f of S.flights) flat(g, f.x, f.y, f.sy ?? 1, () => drawCard(g, f.card, 0, 0, f.s, { rot: f.rot, faceDown: f.faceDown, flip: f.flip, t, lift: 0.8 }));
+  for (const f of S.flights) flat(g, f.x, f.y, f.sy, () => drawCard(g, f.card, 0, 0, f.s, { rot: f.rot, faceDown: f.faceDown, flip: f.flip, t, lift: 0.8 }));
   if (!S.busy) tooltip(g);
 }

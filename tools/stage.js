@@ -2,9 +2,8 @@
 // imports it into a page opened with ?shot=cover|victory|defeat|title&seed=N. It builds a real game state, runs the
 // game's own rules and animation code on a fixed 60 fps clock, stops on the chosen frame and sets
 // window.__SHOT_READY. Imports use the dev server's absolute paths, so they share the page's game modules.
-import { app } from '/src/app.js';
-import { byName } from '/src/data/monsters.js';
-import { NODE, foeOf } from '/src/data/world.js';
+import { app } from '/src/core.js';
+import { byName, NODE, foeOf } from '/src/data.js';
 import { makeMonster, makeMagic, resolveAttack } from '/src/rules/battle.js';
 import { newProfile, applyBattleResult } from '/src/meta/progress.js';
 import { seedParticles } from '/src/gfx/particles.js';

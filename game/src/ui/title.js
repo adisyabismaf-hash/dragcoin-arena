@@ -1,12 +1,6 @@
 // Title: the five legendaries, the hook, NEW GAME / CONTINUE / LOAD, and a footer counted from the data.
-import { app } from '../app.js';
-import { clock } from '../core/tween.js';
-import { pointer } from '../core/input.js';
-import { latestSlot, readSlot } from '../core/store.js';
-import { MONSTERS, MONSTER_COUNT, LEGENDARY_COUNT, LEGEND_TITLES } from '../data/monsters.js';
-import { ELEMENTS } from '../data/elements.js';
-import { MAGIC_COUNT } from '../data/magic.js';
-import { STADIUM_COUNT } from '../data/world.js';
+import { app, clock, pointer, latestSlot, readSlot } from '../core.js';
+import { MONSTERS, MONSTER_COUNT, LEGENDARY_COUNT, LEGEND_TITLES, ELEMENTS, MAGIC_COUNT, STADIUM_COUNT } from '../data.js';
 import { newProfile } from '../meta/progress.js';
 import { drawArena, drawArenaFront, W } from '../gfx/backdrop.js';
 import { drawCreature } from '../gfx/creature.js';

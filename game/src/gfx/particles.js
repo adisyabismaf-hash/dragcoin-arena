@@ -1,6 +1,6 @@
 // Seeded particles: element bursts, KO shards, confetti, coins, rings and twinkles.
-import { makeRng } from '../core/rng.js';
-import { ELEMENT_STYLE } from '../data/elements.js';
+import { makeRng } from '../core.js';
+import { ELEMENT_STYLE } from '../data.js';
 import { TAU, rgba, glow, glyph, circle, fill, stroke } from './paint.js';
 
 const parts = [];

@@ -1,10 +1,8 @@
 // Battle rules. Six slots a side: front 0-2 guard their lane's back slot 3-5. +3 energy a turn, banked to 10. Hand 7,
 // draw 2, max 10. Monsters strike in SPD order at turn end for ATK x (1 +/- 0.15) - DEF/2. A fallen monster joins
 // the side that beat it at 50% HP, into that hand. Magic is cast once and burns.
-import { MONSTERS, statsAt } from '../data/monsters.js';
-import { MAGIC_BY_ID } from '../data/magic.js';
-import { BEATS, elementMultiplier } from '../data/elements.js';
-import { makeRng } from '../core/rng.js';
+import { MONSTERS, statsAt, MAGIC_BY_ID, BEATS, elementMultiplier } from '../data.js';
+import { makeRng } from '../core.js';
 
 export const RULES = { startHand: 7, drawPerTurn: 2, maxHand: 10, deckSize: 12, energyPerTurn: 3, energyCap: 10, trainerHp: 30, capturedHpShare: 0.5, fatigue: 2 };
 export const other = (side) => (side === 'P' ? 'E' : 'P');

@@ -1,8 +1,5 @@
 // Shared UI: buttons, toast, top bar, logo, collection views and the save/load panel.
-import { app } from '../app.js';
-import { zone, over, pointer } from '../core/input.js';
-import { clock } from '../core/tween.js';
-import { SLOTS, slotInfo, readSlot, writeSlot, exportFile, importFile } from '../core/store.js';
+import { app, zone, over, pointer, clock, SLOTS, slotInfo, readSlot, writeSlot, exportFile, importFile } from '../core.js';
 import { SERIF, SANS, GOLD, rrect, circle, fill, stroke, grad, text, panel, bar, rgba, shade, glow } from '../gfx/paint.js';
 import { coinEmblem, drawCard } from '../gfx/cards.js';
 import { makeMonster, makeMagic } from '../rules/battle.js';

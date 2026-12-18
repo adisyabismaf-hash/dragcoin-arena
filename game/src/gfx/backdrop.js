@@ -1,11 +1,10 @@
-// Painted arenas (sky, god rays, parallax, colosseum, sand sigil, grass, motes) and the overworld map.
-import { ELEMENT_STYLE } from '../data/elements.js';
-import { TAU, rgba, shade, mix, glow, glyph, clamp, grad, circle, fill, stroke } from './paint.js';
-import { makeRng } from '../core/rng.js';
+// Painted arenas (sky, god rays, parallax, colosseum with stands and banners, sand sigil, grass, motes) and the map.
+import { ELEMENT_STYLE } from '../data.js';
+import { TAU, rgba, shade, mix, glow, glyph, clamp, grad, circle, fill, stroke, poly } from './paint.js';
+import { makeRng } from '../core.js';
 
 export const W = 1280, H = 800;
 const PAD = 40;
-
 // sky stops, sun [x, y, colour], ridges [far, near], wall, floor [centre, edge], mote kind, grass [dark, light]
 const THEMES = {
   THUNDER: { sky: ['#090519', '#271050', '#7a3aa8', '#f2b860'], sun: [960, 250, '#ffe9a8'], ridge: ['#4a2c74', '#1c0e36'], wall: '#2a1a40', floor: ['#6a5880', '#2a1e3a'], mote: 'spark', grass: ['#22301f', '#5a7448'] },
@@ -15,18 +14,16 @@ const THEMES = {
   FIRE: { sky: ['#120202', '#460906', '#b4301a', '#ffb452'], sun: [400, 265, '#ffd690'], ridge: ['#64200f', '#220605'], wall: '#32120a', floor: ['#94502c', '#3c1a0c'], mote: 'ember', grass: ['#3c2810', '#82602a'] },
   HALL: { sky: ['#08051a', '#21114a', '#6c3c9c', '#ffd27e'], sun: [640, 235, '#fff1c4'], ridge: ['#3e2c60', '#160c2a'], wall: '#24183c', floor: ['#7a6a88', '#2c2238'], mote: 'spark', grass: ['#283a28', '#5c704c'] },
 };
-
 const layers = new Map(), EL = Object.keys(ELEMENT_STYLE);
 export const layer = (w = W + PAD * 2, h = H + PAD) => { const c = Object.assign(document.createElement('canvas'), { width: w, height: h }); return [c, c.getContext('2d')]; };
+// The rim of the colosseum wall: an arc that is highest in the middle.
 const top = (x) => 330 - Math.sqrt(Math.max(0, 1 - ((x - 640) / 900) ** 2)) * 70;
+const rim = (step) => { const p = []; for (let x = -PAD; x <= W + PAD; x += step) p.push([x, top(x)]); return p; };
 
 function ridge(g, rng, base, amp, color, haze, sun) {
   const f1 = 0.004 + rng.next() * 0.003, f2 = 0.011 + rng.next() * 0.006, p1 = rng.next() * 9, p2 = rng.next() * 9, pts = [];
   for (let x = -PAD; x <= W + PAD; x += 8) pts.push([x + PAD, base - Math.abs(Math.sin(x * f1 + p1)) * amp - Math.sin(x * f2 + p2) * amp * 0.35]);
-  g.beginPath();
-  g.moveTo(0, H + PAD);
-  pts.forEach(([x, y]) => g.lineTo(x, y));
-  g.lineTo(W + PAD * 2, H + PAD);
+  poly(g, [[0, H + PAD], ...pts, [W + PAD * 2, H + PAD]]);
   fill(g, grad(g, 0, base - amp, 0, base + 120, [mix(color, haze, 0.35), color]));
   g.beginPath();
   pts.forEach(([x, y]) => g.lineTo(x, y));
@@ -34,57 +31,39 @@ function ridge(g, rng, base, amp, color, haze, sun) {
 }
 
 function paintArena(theme) {
-  const th = THEMES[theme], el = ELEMENT_STYLE[theme] ?? { color: '#f6c453', glyph: 'bolt', light: '#fff1c4' };
-  const rng = makeRng(theme.length * 977), [sx, sy, sun] = th.sun;
-  const [sky, s] = layer(W, H);
+  const th = THEMES[theme], el = ELEMENT_STYLE[theme] ?? { glyph: 'bolt', light: '#fff1c4' }, rng = makeRng(theme.length * 977), [sx, sy, sun] = th.sun;
+  const [sky, s] = layer(W, H), [far, a] = layer(), [near, b] = layer(), [ring, g] = layer(), [floor, f] = layer();
   s.fillStyle = grad(s, 0, 0, 0, 470, th.sky);
   s.fillRect(0, 0, W, H);
-  for (let i = 0; i < 90; i++) {
-    const x = rng.next() * W, y = rng.next() * 220;
-    s.fillStyle = `rgba(255,255,240,${0.15 + rng.next() * 0.5 * (1 - y / 220)})`;
-    s.fillRect(x, y, 1.6, 1.6);
-  }
+  for (let i = 0; i < 90; i++) { const x = rng.next() * W, y = rng.next() * 220; s.fillStyle = `rgba(255,255,240,${0.15 + rng.next() * 0.5 * (1 - y / 220)})`; s.fillRect(x, y, 1.6, 1.6); }
   glow(s, sx, sy, 330, sun, 0.55);
   glow(s, sx, sy, 70, '#ffffff', 0.9);
-  const [far, a] = layer(), [near, b] = layer();
   ridge(a, rng, 320, 120, th.ridge[0], th.sky[3], sun);
   ridge(b, rng, 360, 80, th.ridge[1], th.sky[2], sun);
-  const [ring, g] = layer();
+  // The wall: arches lit from inside, pillars between them, a sunlit rim.
   g.translate(PAD, 0);
-  g.beginPath();
-  g.moveTo(-PAD, 470);
-  for (let x = -PAD; x <= W + PAD; x += 10) g.lineTo(x, top(x));
-  g.lineTo(W + PAD, 470);
+  poly(g, [[-PAD, 470], ...rim(10), [W + PAD, 470]]);
   fill(g, grad(g, 0, 250, 0, 470, [shade(th.wall, 0.25), shade(th.wall, -0.45)]));
   for (let i = 0; i < 17; i++) {
     const x = 20 + i * 78 + (i % 2) * 4, y = top(x) + 26;
-    g.beginPath();
-    g.moveTo(x - 16, y + 46);
-    g.arc(x, y + 12, 16, Math.PI, 0);
-    g.lineTo(x + 16, y + 46);
+    g.beginPath(); g.moveTo(x - 16, y + 46); g.arc(x, y + 12, 16, Math.PI, 0); g.lineTo(x + 16, y + 46);
     fill(g, grad(g, 0, y, 0, y + 46, [rgba(sun, 0.55), rgba(shade(th.wall, -0.6), 0.9)]));
     g.fillStyle = rgba(shade(th.wall, -0.5), 0.85);
     g.fillRect(x + 26, y - 8, 10, 62);
   }
   g.beginPath();
-  for (let x = -PAD; x <= W + PAD; x += 10) g.lineTo(x, top(x));
+  rim(10).forEach(([x, y]) => g.lineTo(x, y));
   stroke(g, rgba(sun, 0.55), 4);
-  const [floor, f] = layer();
+  // The sand: radial light, grain, two rings and the element sigil laid flat.
   f.translate(PAD, 0);
   f.save();
   f.beginPath();
   f.ellipse(640, 600, 900, 300, 0, 0, TAU);
   const fg = f.createRadialGradient(640, 520, 40, 640, 600, 900);
-  fg.addColorStop(0, shade(th.floor[0], 0.18));
-  fg.addColorStop(0.55, th.floor[0]);
-  fg.addColorStop(1, th.floor[1]);
+  [[0, shade(th.floor[0], 0.18)], [0.55, th.floor[0]], [1, th.floor[1]]].forEach(([k, c]) => fg.addColorStop(k, c));
   fill(f, fg);
   f.clip();
-  for (let i = 0; i < 700; i++) {
-    const x = rng.next() * W, y = 330 + rng.next() * 470;
-    f.fillStyle = rng.chance(0.5) ? 'rgba(255,240,210,0.07)' : 'rgba(20,10,0,0.08)';
-    f.fillRect(x, y, 2 + rng.next() * 7, 1.5);
-  }
+  for (let i = 0; i < 700; i++) { const x = rng.next() * W, y = 330 + rng.next() * 470; f.fillStyle = rng.chance(0.5) ? 'rgba(255,240,210,0.07)' : 'rgba(20,10,0,0.08)'; f.fillRect(x, y, 2 + rng.next() * 7, 1.5); }
   for (const [rx, ry] of [[520, 175], [360, 120]]) { f.beginPath(); f.ellipse(640, 470, rx, ry, 0, 0, TAU); stroke(f, rgba(el.light, 0.12), 3); }
   f.translate(640, 470);
   f.scale(1, 0.34);
@@ -111,7 +90,7 @@ export function drawFinish(g, strength = 1) {
   g.restore();
 }
 
-function godRays(g, x, y, color, t, n, len, a) {
+export function godRays(g, x, y, color, t, n, len, a) {
   g.save();
   g.globalCompositeOperation = 'lighter';
   g.translate(x, y);
@@ -119,10 +98,7 @@ function godRays(g, x, y, color, t, n, len, a) {
     const w = 0.05 + ((i * 37) % 7) * 0.012;
     g.save();
     g.rotate((i / n) * TAU + t * 0.05 + Math.sin(t * 0.3 + i) * 0.04);
-    g.beginPath();
-    g.moveTo(0, 0);
-    g.lineTo(len, -len * w);
-    g.lineTo(len, len * w);
+    poly(g, [[0, 0], [len, -len * w], [len, len * w]]);
     fill(g, grad(g, 0, 0, len, 0, [rgba(color, a * (0.6 + ((i * 13) % 5) * 0.12)), rgba(color, 0)]));
     g.restore();
   }
@@ -141,8 +117,7 @@ export function motes(g, kind, t, count = 36, area = [0, 0, W, H], alpha = 1) {
   g.save();
   g.globalCompositeOperation = kind === 'leaf' || kind === 'dust' ? 'source-over' : 'lighter';
   for (let i = 0; i < count; i++) {
-    const h1 = (i * 0.6180339) % 1, h2 = (i * 0.4142135) % 1, h3 = (i * 0.7320508) % 1;
-    const life = (t * (0.05 + h3 * 0.08) + h2) % 1, fade = Math.sin(life * Math.PI) * alpha;
+    const h1 = (i * 0.6180339) % 1, h2 = (i * 0.4142135) % 1, h3 = (i * 0.7320508) % 1, life = (t * (0.05 + h3 * 0.08) + h2) % 1, fade = Math.sin(life * Math.PI) * alpha;
     let x = area[0] + h1 * area[2], y = area[1] + h2 * area[3];
     if (kind === 'ember') {
       y -= life * 260;
@@ -173,8 +148,7 @@ export function motes(g, kind, t, count = 36, area = [0, 0, W, H], alpha = 1) {
 function grass(g, t, colors, left) {
   const rng = makeRng(left ? 11 : 23);
   for (let i = 0; i < 70; i++) {
-    const x = left ? rng.next() * 250 - 20 : W - rng.next() * 250 + 20;
-    const h = 40 + rng.next() * 85 * (1 - Math.abs((left ? x : W - x) - 40) / 400), sway = Math.sin(t * 1.6 + x * 0.04) * h * 0.18;
+    const x = left ? rng.next() * 250 - 20 : W - rng.next() * 250 + 20, h = 40 + rng.next() * 85 * (1 - Math.abs((left ? x : W - x) - 40) / 400), sway = Math.sin(t * 1.6 + x * 0.04) * h * 0.18;
     g.beginPath();
     g.moveTo(x - 3.5, H + 6);
     g.quadraticCurveTo(x + sway * 0.4, H + 6 - h * 0.6, x + sway, H + 6 - h);
@@ -192,12 +166,9 @@ function torch(g, x, y, t, i) {
 
 // The stands: three tiers of silhouettes above the wall; crowd 0..1 fills them and gets them waving flags.
 function stands(g, t, wall, crowd, theme) {
-  g.beginPath();
-  g.moveTo(-PAD, 400);
-  for (let x = -PAD; x <= W + PAD; x += 20) g.lineTo(x, top(x) - 66);
-  g.lineTo(W + PAD, 400);
+  poly(g, [[-PAD, 400], ...rim(20).map(([x, y]) => [x, y - 66]), [W + PAD, 400]]);
   fill(g, shade(wall, -0.5));
-  const rng = makeRng(31), n = (50 + crowd * 230) | 0, ink = shade(wall, -0.78);
+  const rng = makeRng(31), n = (50 + crowd * 230) | 0;
   g.beginPath();
   for (let i = 0; i < n; i++) {
     const x = rng.next() * (W + PAD * 2) - PAD, y = top(x) - 6 - ((rng.next() * 3) | 0) * 20 - Math.max(0, Math.sin(t * 5 + i * 1.3)) * 4 * crowd, r = 3.6 + rng.next() * 1.4;
@@ -205,23 +176,20 @@ function stands(g, t, wall, crowd, theme) {
     g.arc(x, y - 9, r, 0, TAU);
     g.ellipse(x, y + 3, r * 2, r * 1.7, 0, Math.PI, TAU);
     if (rng.next() < crowd * 0.18) {
-      const f = EL[i % 5], fx = x + 6, fy = y - 26 + Math.sin(t * 6 + i) * 3;
-      g.save();
-      g.fillStyle = ELEMENT_STYLE[theme] ? ELEMENT_STYLE[theme].color : ELEMENT_STYLE[f].color;
+      const fx = x + 6, fy = y - 26 + Math.sin(t * 6 + i) * 3;
+      g.fillStyle = (ELEMENT_STYLE[theme] ?? ELEMENT_STYLE[EL[i % 5]]).color;
       g.fillRect(fx, fy, 10, 7);
       g.fillRect(fx - 1, fy, 1.5, 22);
-      g.restore();
     }
   }
-  fill(g, ink);
+  fill(g, shade(wall, -0.78));
 }
 
 // Hanging element banners that sway: the stadium's element, or all five (gold-trimmed) in the Main Hall.
 function banners(g, t, theme) {
   for (let i = 0; i < 6; i++) {
     const x = 110 + i * 212, y = top(x) + 4, st = ELEMENT_STYLE[ELEMENT_STYLE[theme] ? theme : EL[i % 5]], sw = (u) => Math.sin(t * 1.7 + i + u * 2) * u * 6;
-    g.beginPath();
-    [[x - 18, y], [x + 18, y], [x + 18 + sw(0.5), y + 40], [x + 18 + sw(1), y + 76], [x + sw(0.85), y + 62], [x - 18 + sw(1), y + 76], [x - 18 + sw(0.5), y + 40]].forEach(([px, py]) => g.lineTo(px, py));
+    poly(g, [[x - 18, y], [x + 18, y], [x + 18 + sw(0.5), y + 40], [x + 18 + sw(1), y + 76], [x + sw(0.85), y + 62], [x - 18 + sw(1), y + 76], [x - 18 + sw(0.5), y + 40]]);
     fill(g, grad(g, 0, y, 0, y + 76, [shade(st.color, 0.1), st.deep]));
     stroke(g, theme === 'HALL' ? '#f6c453' : 'rgba(20,10,30,0.8)', theme === 'HALL' ? 2.5 : 1);
     g.fillStyle = '#d8a83a';
@@ -230,6 +198,7 @@ function banners(g, t, theme) {
   }
 }
 
+// crowd 0..1 fills the stands; lift raises the whole backdrop (the battle table covers the lower half).
 export function drawArena(g, theme, t, mx = 0, my = 0, flash = 0, crowd = 0.5, lift = 0) {
   if (!layers.has(theme)) layers.set(theme, paintArena(theme));
   const L = layers.get(theme), th = L.th, [sx, sy, sun] = th.sun;
@@ -273,14 +242,14 @@ export function drawArenaFront(g, theme, t, mx = 0) {
   drawFinish(g);
 }
 
+// The overworld: meadow, a lake and river by Water, scorched cracks by Fire, peaks by Earth and Thunder, trees.
 let mapLayer = null;
 function paintMap(nodes) {
-  const [c, g] = layer(W, H), rng = makeRng(4242), at = (id) => nodes.find((n) => n.id === id);
+  const [c, g] = layer(W, H), rng = makeRng(4242), at = (id) => nodes.find((n) => n.id === id), lake = at('water'), fire = at('fire');
   g.fillStyle = grad(g, 0, 0, 0, H, ['#3e5a3a', '#2a3e2c']);
   g.fillRect(0, 0, W, H);
   for (let i = 0; i < 260; i++) glow(g, rng.next() * W, rng.next() * H, 30 + rng.next() * 90, rng.chance(0.5) ? '#6a8a4a' : '#22361f', 0.18);
-  for (const n of nodes) if (n.el && n.kind === 'stadium') glow(g, n.x, n.y, 190, mix(ELEMENT_STYLE[n.el].color, '#3e5a3a', 0.35), 0.55);
-  const lake = at('water'), fire = at('fire'), earth = at('earth'), thunder = at('thunder');
+  for (const n of nodes) if (n.kind === 'stadium') glow(g, n.x, n.y, 190, mix(ELEMENT_STYLE[n.el].color, '#3e5a3a', 0.35), 0.55);
   g.beginPath();
   g.ellipse(lake.x + 90, lake.y - 40, 110, 60, 0.3, 0, TAU);
   fill(g, '#1f6a9a');
@@ -291,23 +260,15 @@ function paintMap(nodes) {
   stroke(g, 'rgba(80,170,230,0.6)', 10);
   for (let i = 0; i < 14; i++) {
     const x = fire.x - 60 + rng.next() * 160, y = fire.y + 40 + rng.next() * 140;
-    g.beginPath();
-    g.moveTo(x, y);
-    g.lineTo(x + 14, y + 6);
-    g.lineTo(x + 20, y + 18);
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + 14, y + 6); g.lineTo(x + 20, y + 18);
     stroke(g, 'rgba(255,120,40,0.55)');
   }
-  const tri = (pts, color) => { g.beginPath(); pts.forEach(([x, y]) => g.lineTo(x, y)); fill(g, color); };
-  const peaks = (cx, cy, n, col) => {
-    for (let i = 0; i < n; i++) {
-      const x = cx - 120 + rng.next() * 240, y = cy - 90 + rng.next() * 120, s = 18 + rng.next() * 26;
-      tri([[x - s, y + s * 0.8], [x, y - s], [x + s, y + s * 0.8]], col);
-      tri([[x, y - s], [x + s, y + s * 0.8], [x + s * 0.2, y + s * 0.8]], 'rgba(0,0,0,0.25)');
-      tri([[x - s * 0.3, y - s * 0.4], [x, y - s], [x + s * 0.3, y - s * 0.4]], 'rgba(255,255,255,0.7)');
-    }
-  };
-  peaks(earth.x, earth.y, 12, '#8a6a4a');
-  peaks(thunder.x - 20, thunder.y + 40, 7, '#5a4a7a');
+  for (const [id, dx, dy, n, col] of [['earth', 0, 0, 12, '#8a6a4a'], ['thunder', -20, 40, 7, '#5a4a7a']]) for (let i = 0; i < n; i++) {
+    const x = at(id).x + dx - 120 + rng.next() * 240, y = at(id).y + dy - 90 + rng.next() * 120, s = 18 + rng.next() * 26;
+    poly(g, [[x - s, y + s * 0.8], [x, y - s], [x + s, y + s * 0.8]]); fill(g, col);
+    poly(g, [[x, y - s], [x + s, y + s * 0.8], [x + s * 0.2, y + s * 0.8]]); fill(g, 'rgba(0,0,0,0.25)');
+    poly(g, [[x - s * 0.3, y - s * 0.4], [x, y - s], [x + s * 0.3, y - s * 0.4]]); fill(g, 'rgba(255,255,255,0.7)');
+  }
   for (let i = 0; i < 420; i++) {
     const x = rng.next() * W, y = rng.next() * H;
     if (nodes.some((n) => Math.hypot(n.x - x, n.y - y) < 60)) continue;

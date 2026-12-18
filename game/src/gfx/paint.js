@@ -1,5 +1,5 @@
 // Canvas toolkit: colour maths, text, curves, glows, glyphs and icons (SVG paths via Path2D), gems, panels, bars.
-import { ELEMENT_STYLE } from '../data/elements.js';
+import { ELEMENT_STYLE } from '../data.js';
 
 export const TAU = Math.PI * 2;
 export const SERIF = '"Palatino Linotype","Book Antiqua",Palatino,Georgia,serif';
@@ -16,7 +16,7 @@ export const circle = (g, x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, TAU); }
 export const fill = (g, style) => { g.fillStyle = style; g.fill(); };
 export const stroke = (g, style, w = 2) => { g.strokeStyle = style; g.lineWidth = w; g.stroke(); };
 export const grad = (g, x0, y0, x1, y1, stops) => { const gr = g.createLinearGradient(x0, y0, x1, y1); stops.forEach((c, i) => gr.addColorStop(i / (stops.length - 1), c)); return gr; };
-const poly = (g, pts) => { g.beginPath(); pts.forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); };
+export const poly = (g, pts) => { g.beginPath(); pts.forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); };
 const PATHS = {};
 const path = (d) => (PATHS[d] ??= new Path2D(d));
 

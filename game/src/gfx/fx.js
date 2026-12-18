@@ -1,5 +1,5 @@
 // Screen feel: shake, flash, hit-stop, damage pops, banners, letterbox bars and bloom.
-import { clock } from '../core/tween.js';
+import { clock } from '../core.js';
 import { SERIF, text, rgba, grad } from './paint.js';
 
 export const fx = { shake: 0, flash: 0, flashColor: '#ffffff', stop: 0, bars: 0, pops: [], banners: [] };

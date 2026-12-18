@@ -1,19 +1,14 @@
 // Monster rigs: six body plans built from spline parts with gradient fill, element-coloured rim light, outline and
 // gloss. They breathe, blink, wind up, lunge, recoil, flash white when hit and wear their element on the body.
-import { ELEMENT_STYLE } from '../data/elements.js';
-import { TAU, shade, mix, rgba, smoothPath, glow, glyph, grad, circle, fill, stroke } from './paint.js';
+import { ELEMENT_STYLE } from '../data.js';
+import { TAU, shade, mix, rgba, smoothPath, glow, glyph, grad, circle, fill, stroke, poly } from './paint.js';
 
-const INK = 'rgba(14,7,24,0.92)';
-const NO_RIM = { rim: false };
-const TIER_SIZE = { R: 0.84, SR: 0.97, SSR: 1.1, L: 1.24 };
+const INK = 'rgba(14,7,24,0.92)', NO_RIM = { rim: false }, TIER_SIZE = { R: 0.84, SR: 0.97, SSR: 1.1, L: 1.24 };
 const IRIS = { WATER: '#ffcf3a', FIRE: '#ffe14a', WIND: '#ff8a3a', EARTH: '#58e6ff', THUNDER: '#ff4f8f' };
 const HORN = { WATER: '#e8fbff', FIRE: '#2a1410', WIND: '#f4ffe0', EARTH: '#efe2c2', THUNDER: '#fff4b8' };
+const ell = (cx, cy, rx, ry, n = 10, wob = 0, ph = 0) => Array.from({ length: n }, (_, i) => { const a = (i / n) * TAU, w = 1 + Math.sin(a * 3 + ph) * wob; return [cx + Math.cos(a) * rx * w, cy + Math.sin(a) * ry * w]; });
 
-const ell = (cx, cy, rx, ry, n = 10, wob = 0, ph = 0) => Array.from({ length: n }, (_, i) => {
-  const a = (i / n) * TAU, w = 1 + Math.sin(a * 3 + ph) * wob;
-  return [cx + Math.cos(a) * rx * w, cy + Math.sin(a) * ry * w];
-});
-
+// n points along a Catmull-Rom spline through ctrl.
 function along(ctrl, n) {
   const m = ctrl.length;
   return Array.from({ length: n }, (_, i) => {
@@ -23,12 +18,11 @@ function along(ctrl, n) {
     return [cr(0), cr(1)];
   });
 }
-
+// The outline of a tube around a spine, r(u) its radius from 0 (start) to 1 (end).
 function tube(pts, r) {
   const left = [], right = [], n = pts.length - 1;
   pts.forEach((p, i) => {
-    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    const dx = (b[0] - a[0]) / len, dy = (b[1] - a[1]) / len, w = r(i / n);
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, dx = (b[0] - a[0]) / len, dy = (b[1] - a[1]) / len, w = r(i / n);
     left.push([p[0] - dy * w, p[1] + dx * w]);
     right.unshift([p[0] + dy * w, p[1] - dx * w]);
   });
@@ -43,10 +37,7 @@ function part(g, k, pts, color, o = {}) {
   g.globalAlpha = k.alpha * (o.alpha ?? 1);
   fill(g, grad(g, 0, Math.min(...ys), 0, Math.max(...ys), [shade(color, 0.32), color, shade(color, -0.52)]));
   if (o.rim !== false) {
-    g.save();
-    g.clip();
-    g.translate(-k.rw * 0.55, k.rw * 0.5);
-    path();
+    g.save(); g.clip(); g.translate(-k.rw * 0.55, k.rw * 0.5); path();
     g.globalCompositeOperation = 'lighter';
     stroke(g, rgba(k.rim, 0.55), k.rw);
     g.restore();
@@ -56,15 +47,7 @@ function part(g, k, pts, color, o = {}) {
   stroke(g, INK, k.ow);
   g.globalAlpha = k.alpha;
 }
-
-function gloss(g, k, x, y, rx, ry, a = 0.5) {
-  if (k.white) return;
-  g.save();
-  g.translate(x, y);
-  g.scale(1, ry / rx);
-  glow(g, 0, 0, rx, '#ffffff', a);
-  g.restore();
-}
+const gloss = (g, k, x, y, rx, ry, a = 0.5) => { if (k.white) return; g.save(); g.translate(x, y); g.scale(1, ry / rx); glow(g, 0, 0, rx, '#ffffff', a); g.restore(); };
 
 function eye(g, k, x, y, r, slit) {
   if (k.white) return;
@@ -82,35 +65,22 @@ function eye(g, k, x, y, r, slit) {
   g.ellipse(0, 0, r, r * 0.92, 0, 0, TAU);
   fill(g, '#fffaf0');
   stroke(g, INK, r * 0.28);
-  circle(g, r * 0.22, r * 0.04, r * 0.64);
-  fill(g, k.iris);
-  g.beginPath();
-  g.ellipse(r * 0.3, r * 0.04, r * 0.24, r * 0.42, 0, 0, TAU);
-  fill(g, '#0a0612');
-  circle(g, -r * 0.05, -r * 0.32, r * 0.24);
-  fill(g, '#fff');
+  circle(g, r * 0.22, r * 0.04, r * 0.64); fill(g, k.iris);
+  g.beginPath(); g.ellipse(r * 0.3, r * 0.04, r * 0.24, r * 0.42, 0, 0, TAU); fill(g, '#0a0612');
+  circle(g, -r * 0.05, -r * 0.32, r * 0.24); fill(g, '#fff');
   g.restore();
-  g.beginPath();
-  g.moveTo(x - r * 1.2, y - r * 1.15);
-  g.lineTo(x + r * 1.1, y - r * 0.7);
+  g.beginPath(); g.moveTo(x - r * 1.2, y - r * 1.15); g.lineTo(x + r * 1.1, y - r * 0.7);
   g.lineCap = 'round';
   stroke(g, INK, r * 0.45);
 }
-
 function horns(g, k, x, y, count, len = 16) {
-  for (let i = 0; i < count; i++) {
-    const ox = x - i * 6, oy = y + i * 2;
-    part(g, k, tube(along([[ox, oy], [ox - len * 0.35, oy - len * 0.7], [ox - len, oy - len * 0.95]], 6), (u) => 3.6 * (1 - u) + 0.4), HORN[k.sp.el], NO_RIM);
-  }
+  for (let i = 0; i < count; i++) { const ox = x - i * 6, oy = y + i * 2; part(g, k, tube(along([[ox, oy], [ox - len * 0.35, oy - len * 0.7], [ox - len, oy - len * 0.95]], 6), (u) => 3.6 * (1 - u) + 0.4), HORN[k.sp.el], NO_RIM); }
 }
-
 function spikes(g, k, from, to, count, h = 9) {
-  for (let i = 0; i < count; i++) {
-    const u = (i + 0.5) / count, x = from[0] + (to[0] - from[0]) * u, y = from[1] + (to[1] - from[1]) * u;
-    part(g, k, [[x - 5, y + 2], [x - 1, y - h], [x + 4, y + 2]], k.accent, NO_RIM);
-  }
+  for (let i = 0; i < count; i++) { const u = (i + 0.5) / count, x = from[0] + (to[0] - from[0]) * u, y = from[1] + (to[1] - from[1]) * u; part(g, k, [[x - 5, y + 2], [x - 1, y - h], [x + 4, y + 2]], k.accent, NO_RIM); }
 }
 
+// The element worn on the body: a tail flame, a crackling arc, a dripping drop, a fluttering leaf or a rock.
 function elementMark(g, k, x, y, s) {
   if (k.white) return;
   const t = k.t, id = k.sp.id;
@@ -131,39 +101,25 @@ function elementMark(g, k, x, y, s) {
       g.restore();
       return glow(g, x, y - s * 0.6, s * 1.8, '#ffe14a', 0.5);
     }
-    case 'WATER': {
-      const d = (t * 0.8 + id * 0.13) % 1;
-      return glyph(g, 'drop', x, y + d * s * 1.4, s * 0.35, rgba('#bff0ff', 1 - d));
-    }
+    case 'WATER': { const d = (t * 0.8 + id * 0.13) % 1; return glyph(g, 'drop', x, y + d * s * 1.4, s * 0.35, rgba('#bff0ff', 1 - d)); }
     case 'WIND':
-      g.save();
-      g.translate(x, y);
-      g.rotate(Math.sin(t * 2.4 + id) * 0.35);
+      g.save(); g.translate(x, y); g.rotate(Math.sin(t * 2.4 + id) * 0.35);
       part(g, k, [[0, 0], [s * 0.5, -s * 0.5], [0, -s * 1.3], [-s * 0.5, -s * 0.5]], '#9cf26a', NO_RIM);
       return g.restore();
-    default:
-      part(g, k, [[x - s * 0.6, y], [x - s * 0.3, y - s * 0.9], [x + s * 0.4, y - s * 1.1], [x + s * 0.7, y - s * 0.1]], '#8a6a4a', NO_RIM);
+    default: part(g, k, [[x - s * 0.6, y], [x - s * 0.3, y - s * 0.9], [x + s * 0.4, y - s * 1.1], [x + s * 0.7, y - s * 0.1]], '#8a6a4a', NO_RIM);
   }
 }
-
 function legPair(g, k, hip, foot, color, r = 6.5) {
   part(g, k, tube(along([hip, [(hip[0] + foot[0]) / 2 + 3, (hip[1] + foot[1]) / 2], foot], 6), (u) => r * (1 - u * 0.3)), color);
   part(g, k, ell(foot[0] + 3, foot[1] - 2, r * 1.15, r * 0.55, 8), shade(color, -0.1));
 }
-
 function wing(g, k, [sx, sy], flap, len = 1) {
-  g.save();
-  g.translate(sx, sy);
-  g.rotate(-0.2 + flap);
-  g.scale(len, len);
+  g.save(); g.translate(sx, sy); g.rotate(-0.2 + flap); g.scale(len, len);
   part(g, k, [[0, 0], [-6, -38], [-36, -50], [-30, -32], [-44, -30], [-30, -16], [-36, -6], [-14, -4]], mix(k.body, k.el.light, 0.25), { alpha: 0.95 });
   g.restore();
 }
-
 function featherFan(g, k, [sx, sy], flap, count, len, color) {
-  g.save();
-  g.translate(sx, sy);
-  g.rotate(flap);
+  g.save(); g.translate(sx, sy); g.rotate(flap);
   for (let i = count - 1; i >= 0; i--) {
     const a = -2.2 + i * 0.32, tx = Math.cos(a) * len, ty = Math.sin(a) * len * 0.8;
     part(g, k, [[0, 0], [tx * 0.55 - 5, ty * 0.55 - 4], [tx, ty], [tx * 0.55 + 5, ty * 0.55 + 4]], shade(color, -i * 0.06));
@@ -193,20 +149,11 @@ const PLANS = {
     eye(g, k, 44, -76, 4.4);
   },
   serpent(g, k) {
-    const ctrl = [[-64, -6], [-40, -3], [-14, -8], [12, -14], [25, -32], [20, -52], [12, -64], [18, -76]];
-    const spine = along(ctrl.map(([x, y], i) => [x + Math.sin(k.t * 1.8 + i * 0.7) * i * 0.7, y]), 22);
+    const ctrl = [[-64, -6], [-40, -3], [-14, -8], [12, -14], [25, -32], [20, -52], [12, -64], [18, -76]], spine = along(ctrl.map(([x, y], i) => [x + Math.sin(k.t * 1.8 + i * 0.7) * i * 0.7, y]), 22);
     const r = (u) => (u < 0.5 ? 2 + u * 20 : 12 - (u - 0.5) * 6);
-    if (k.sp.el !== 'EARTH') {
-      const fin = spine.slice(12, 20);
-      part(g, k, [...fin.map(([x, y]) => [x - 12, y]), ...fin.reverse().map(([x, y], i) => [x - 22 - Math.sin(i + k.t * 3) * 3, y + 2])], k.accent, { alpha: 0.85, rim: false });
-    }
+    if (k.sp.el !== 'EARTH') { const fin = spine.slice(12, 20); part(g, k, [...fin.map(([x, y]) => [x - 12, y]), ...fin.reverse().map(([x, y], i) => [x - 22 - Math.sin(i + k.t * 3) * 3, y + 2])], k.accent, { alpha: 0.85, rim: false }); }
     part(g, k, tube(spine, r), k.body);
-    if (!k.white) for (let i = 3; i < 19; i += 2) {
-      const [x, y] = spine[i], w = r(i / 21);
-      g.beginPath();
-      g.ellipse(x + 2, y + 2, w * 0.5, w * 0.3, 0, 0, TAU);
-      fill(g, rgba(k.el.light, 0.35));
-    }
+    if (!k.white) for (let i = 3; i < 19; i += 2) { const [x, y] = spine[i], w = r(i / 21); g.beginPath(); g.ellipse(x + 2, y + 2, w * 0.5, w * 0.3, 0, 0, TAU); fill(g, rgba(k.el.light, 0.35)); }
     elementMark(g, k, spine[0][0], spine[0][1] - 2, 6);
     const [hx, hy] = spine[21];
     part(g, k, [[hx - 10, hy - 2], [hx - 6, hy - 13], [hx + 8, hy - 15], [hx + 22, hy - 8], [hx + 27, hy + 1], [hx + 17, hy + 5], [hx, hy + 6]], k.body);
@@ -254,11 +201,7 @@ const PLANS = {
     }
     part(g, k, ell(6, -72, 12, 10, 9), shade(stone, 0.05));
     eye(g, k, 10, -73, 3.2, true);
-    if (!k.white) {
-      g.beginPath();
-      [[-8, -58], [-2, -48], [-9, -38], [-3, -28]].forEach(([x, y]) => g.lineTo(x, y));
-      stroke(g, rgba(k.el.color, 0.8), 1.6);
-    }
+    if (!k.white) { g.beginPath(); [[-8, -58], [-2, -48], [-9, -38], [-3, -28]].forEach(([x, y]) => g.lineTo(x, y)); stroke(g, rgba(k.el.color, 0.8), 1.6); }
     gloss(g, k, -10, -56, 14, 6, 0.3);
     part(g, k, ell(24, -52, 10, 10, 8), stone);
     part(g, k, tube(along([[24, -50], [34, -34], [34, -18]], 5), () => 7.5), stone);
@@ -288,32 +231,22 @@ const PLANS = {
 };
 
 function kit(sp, t, st) {
-  const el = ELEMENT_STYLE[sp.el], h = sp.look.hue, blink = (t + sp.id * 0.37) % 4.3;
-  const body = h > 0 ? mix(el.color, el.deep, 0.15 + h * 0.35) : mix(el.color, el.light, -h * 0.22);
+  const el = ELEMENT_STYLE[sp.el], h = sp.look.hue, blink = (t + sp.id * 0.37) % 4.3, body = h > 0 ? mix(el.color, el.deep, 0.15 + h * 0.35) : mix(el.color, el.light, -h * 0.22);
   return {
     sp, t, el, look: sp.look, body, dark: shade(body, -0.32), belly: mix(el.light, body, 0.3),
     accent: sp.tier === 'L' ? '#ffd86a' : sp.tier === 'SSR' ? '#d9a0ff' : mix(el.light, el.color, 0.4),
-    rim: el.light, iris: IRIS[sp.el], blink: blink < 0.14 ? Math.sin((blink / 0.14) * Math.PI) : 0,
-    horns: sp.look.horns + ({ SSR: 1, L: 2 }[sp.tier] ?? 0),
+    rim: el.light, iris: IRIS[sp.el], blink: blink < 0.14 ? Math.sin((blink / 0.14) * Math.PI) : 0, horns: sp.look.horns + ({ SSR: 1, L: 2 }[sp.tier] ?? 0),
     wings: sp.look.wings || sp.tier === 'L', white: 0, alpha: st.alpha ?? 1, ow: 2.3, rw: 5,
   };
 }
 
 // st: t (seconds), face (1 right, -1 left), lean (-1 wind-up .. 1 lunge), flash (0..1 white), alpha, gray, noShadow
 export function drawCreature(g, sp, x, y, scale, st = {}) {
-  const t = st.t ?? 0, face = st.face ?? 1, lean = st.lean ?? 0, k = kit(sp, t, st), br = Math.sin(t * 2.3 + sp.id);
-  const size = TIER_SIZE[sp.tier] * (0.95 + sp.look.size * 0.1) * scale;
+  const t = st.t ?? 0, face = st.face ?? 1, lean = st.lean ?? 0, k = kit(sp, t, st), br = Math.sin(t * 2.3 + sp.id), size = TIER_SIZE[sp.tier] * (0.95 + sp.look.size * 0.1) * scale;
   g.save();
   g.translate(x, y);
   if (st.gray) g.filter = 'grayscale(1) brightness(0.72)';
-  if (!st.noShadow) {
-    g.save();
-    g.scale(1, 0.26);
-    glow(g, 10 * size, 0, 62 * size, '#000000', 0.75 * k.alpha);
-    circle(g, 4 * size, 0, 36 * size);
-    fill(g, rgba('#000000', 0.5 * k.alpha));
-    g.restore();
-  }
+  if (!st.noShadow) { g.save(); g.scale(1, 0.26); glow(g, 10 * size, 0, 62 * size, '#000000', 0.75 * k.alpha); circle(g, 4 * size, 0, 36 * size); fill(g, rgba('#000000', 0.5 * k.alpha)); g.restore(); }
   if ((sp.tier === 'L' || sp.tier === 'SSR') && !st.gray) glow(g, 0, -48 * size, 78 * size, sp.tier === 'L' ? '#ffcf4a' : '#b25cff', (0.28 + Math.sin(t * 2) * 0.08) * k.alpha);
   g.translate(lean * 16 * size * face, 0);
   g.scale(face * size, size);
@@ -322,24 +255,18 @@ export function drawCreature(g, sp, x, y, scale, st = {}) {
   g.globalAlpha = k.alpha;
   PLANS[sp.body](g, k);
   if (sp.tier === 'L' && !st.gray) {
+    // Legendaries are shiny: a halo, and four-point glints that orbit and twinkle across the body.
     g.save();
     g.globalCompositeOperation = 'lighter';
     g.beginPath();
     g.ellipse(10, -108 + Math.sin(t * 2) * 2, 20, 5, 0, 0, TAU);
     stroke(g, rgba('#ffe58a', 0.8), 2.2);
-    // Shiny: four-point glints orbit and twinkle across the body.
     for (let i = 0; i < 7; i++) {
       const a = t * 0.7 + i * 0.9, s = 9 * Math.max(0, Math.sin(t * 3.3 + i * 2.1)), x = Math.cos(a) * 46, y = -50 + Math.sin(a * 1.6) * 38;
-      if (!s) continue;
-      g.beginPath();
-      for (let j = 0; j < 8; j++) g.lineTo(x + Math.cos((j * Math.PI) / 4) * (j % 2 ? s * 0.18 : s), y + Math.sin((j * Math.PI) / 4) * (j % 2 ? s * 0.18 : s));
-      fill(g, i % 2 ? '#fff6c8' : '#bfefff');
+      if (s) { poly(g, [...Array(8)].map((_, j) => [x + Math.cos((j * Math.PI) / 4) * (j % 2 ? s * 0.18 : s), y + Math.sin((j * Math.PI) / 4) * (j % 2 ? s * 0.18 : s)])); fill(g, i % 2 ? '#fff6c8' : '#bfefff'); }
     }
     g.restore();
   }
-  if (st.flash > 0) {
-    k.white = st.flash;
-    PLANS[sp.body](g, k);
-  }
+  if (st.flash > 0) { k.white = st.flash; PLANS[sp.body](g, k); }
   g.restore();
 }

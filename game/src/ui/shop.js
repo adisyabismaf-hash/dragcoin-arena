@@ -1,8 +1,6 @@
 // The Dragon's Hoard (items, selling) and the summon gate (1x 100, 10x 900, pity shown).
-import { app } from '../app.js';
-import { clock } from '../core/tween.js';
-import { MAGIC } from '../data/magic.js';
-import { TIER_STYLE } from '../data/monsters.js';
+import { app, clock } from '../core.js';
+import { MAGIC, TIER_STYLE } from '../data.js';
 import { GEAR, PRICES, GACHA, buy, summon, sell, sellPrice } from '../meta/economy.js';
 import { makeMagic } from '../rules/battle.js';
 import { drawArena, drawFinish, W, H } from '../gfx/backdrop.js';
